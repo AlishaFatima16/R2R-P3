@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 import torch
 
-from cvss_baselines.ranges import score_range
+from cvss_baselines.ranges import true_scores
 from cvss_neural import METRICS
 from cvss_neural.scrub import PATTERNS, SECRETS
 
@@ -79,28 +79,24 @@ def results() -> dict:
             "r2r": r2r.to_dict("records"), "params": neural["params"]}
 
 
-def examples() -> list[dict]:
-    """Test-period advisories the model never saw: short, readable and varied."""
+def queue() -> list[dict]:
+    """Test-period advisories the model never trained on, shown as the incoming queue."""
     data = pd.read_parquet(ROOT / "data/processed/cvss_v1.parquet")
     spec = read_json("artifacts/label_spec.json")
-    test = data[(data.split == "test") & data.text.str.len().between(250, 700)
-                & ~data.text.str.contains("marked as|severity|rated", case=False)]
-    picked = []
-    for words in ("cross-site scripting", "denial of service", "path traversal",
-                  "SQL injection", "remote code execution"):
-        hit = test[test.text.str.contains(words, case=False, regex=False)].sort_values("group_id")
-        if len(hit):
-            row = hit.iloc[0]
-            truth = {m: spec[m]["map"][row[f"{m}_raw"]] for m in METRICS}
-            low, high = score_range({m: row[f"{m}_raw"] for m in METRICS}, spec)
-            picked.append({"id": row.group_id, "label": words[0].upper() + words[1:],
-                           "text": row.text, "truth": truth, "score": [low, high]})
-    return picked
+    test = data[data.split == "test"]
+    truth_scores = dict(zip(test.group_id, true_scores(test), strict=True))
+    items = []
+    for row in test.to_dict("records"):
+        published = float(truth_scores[row["group_id"]])
+        items.append({"id": row["group_id"], "date": str(row["published_at"].date()),
+                      "text": row["text"], "score": [published, published],
+                      "truth": {m: spec[m]["map"][row[f"{m}_raw"]] for m in METRICS}})
+    return items
 
 
 def main() -> None:
     patterns = lambda items: [[p.pattern, "gi" if p.flags & re.IGNORECASE else "g"] for p in items]
-    payload = {"model": export_model(), "results": results(), "examples": examples(),
+    payload = {"model": export_model(), "results": results(), "queue": queue(),
                "secrets": patterns(SECRETS), "scrub": patterns(PATTERNS)}
     text = json.dumps(payload, separators=(",", ":")).replace("</", "<\\/")
     page = (WEB / "template.html").read_text(encoding="utf-8").replace("__DATA__", text)

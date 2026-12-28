@@ -3,83 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>R2R · CVSS predictor</title>
+<title>R2R Triage</title>
 <style>
-:root{--bg:#f7f8fa;--card:#fff;--line:#e5e7ec;--soft:#f1f3f6;--text:#111827;--mute:#5b6472;--faint:#8b93a1;--brand:#1f54d6;--brand-soft:#ebf0fd;--risk:#c2410c;--risk-soft:#fdf0e8;--ok:#18794e;--ok-soft:#e8f5ee}
+:root{--bg:#f6f7f7;--card:#fff;--line:#e4e7e7;--text:#17201f;--mute:#53605e;--faint:#848f8d;--brand:#0f766e;--soft:#e6f2f0;--mark:#fdeaa6;--bad:#b42318;--good:#18794e}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
-button,input,select{font:inherit;color:inherit}button,select,summary{cursor:pointer}a{color:inherit;text-decoration:none}
-:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-.side{position:fixed;inset:0 auto 0 0;width:208px;background:var(--card);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:2px}
-.brand{font-weight:700;font-size:16px;padding:0 10px 22px;display:flex;gap:9px;align-items:center}
-.brand i{width:10px;height:10px;background:var(--brand);border-radius:2px;transform:rotate(45deg)}
-.side a{padding:8px 10px;border-radius:6px;color:var(--mute);font-weight:500}
-.side a:hover{background:var(--soft);color:var(--text)}.side a.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
-.side small{margin-top:auto;padding:12px 10px 0;border-top:1px solid var(--line);color:var(--faint)}
-main{margin-left:208px;padding:24px 32px 48px;max-width:1360px}
-.head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px;flex-wrap:wrap}
-h1{font-size:21px;font-weight:650;letter-spacing:-.02em}h2{font-size:14px;font-weight:650}
-.sub{color:var(--mute)}.faint{color:var(--faint);font-size:12.5px}.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:13px}
-.btn{display:inline-block;border:1px solid var(--line);background:var(--card);border-radius:7px;padding:7px 14px;font-weight:600;cursor:pointer}
-.btn:hover{border-color:var(--faint)}.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;min-width:0}
-.card>.t{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px 0}.card>.t a{color:var(--brand);font-weight:600;font-size:13px}
-.card>.b{padding:14px 18px 18px}
-.gap{margin-bottom:16px}
-.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
-.flow{display:grid;grid-template-columns:1fr 28px 1fr 28px 1fr 28px 1fr;align-items:stretch}
-.node{border:1px solid var(--line);border-radius:8px;padding:14px 16px}
-.node small{display:block;color:var(--faint);font-weight:600;font-size:12px;margin-bottom:8px}
-.node strong{display:block;font-size:22px;font-weight:650;letter-spacing:-.02em;line-height:1.25}
-.node span{color:var(--mute);font-size:12.5px}
-.arrow{align-self:center;justify-self:center;color:var(--faint);font-size:18px}
-.node.risk{background:var(--risk-soft);border-color:transparent}.node.risk strong{color:var(--risk)}
-.node.ok{background:var(--ok-soft);border-color:transparent}.node.ok strong{color:var(--ok)}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
-.stats div{padding:14px 18px}.stats div+div{border-left:1px solid var(--line)}
-.stats b{font-size:22px;font-weight:650;margin-right:10px}.stats span{color:var(--mute)}
-table{width:100%;border-collapse:collapse}
-th{text-align:left;font-weight:600;font-size:12px;color:var(--faint);padding:8px 18px;border-bottom:1px solid var(--line)}
-td{padding:9px 18px;border-bottom:1px solid var(--line);white-space:nowrap}tbody tr:last-child td{border-bottom:0}
-.num{text-align:right}tbody tr:hover{background:var(--bg)}
-.meter{display:inline-block;width:90px;height:6px;border-radius:3px;background:var(--soft);vertical-align:middle;margin-right:10px;overflow:hidden}
-.meter i{display:block;height:6px;background:var(--brand)}
-.tag{display:inline-block;padding:2px 9px;border-radius:5px;font-size:12px;font-weight:600;background:var(--soft);color:var(--mute)}
-.tag.risk{background:var(--risk-soft);color:var(--risk)}
-svg{display:block;width:100%;height:auto}svg text{font-size:12px;fill:var(--faint)}svg text.v{fill:var(--text);font-weight:600}
-select,input{border:1px solid var(--line);border-radius:7px;background:var(--card);padding:7px 10px}
-.stage{display:grid;grid-template-columns:34px minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:center;padding:16px 20px}
-.stage+.stage{border-top:1px solid var(--line)}
-.stage .n{width:30px;height:30px;border-radius:50%;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;font-weight:700}
-.stage h2 code{font:600 12px ui-monospace,Consolas,monospace;color:var(--faint);margin-left:8px}.stage p{color:var(--mute)}
-.ex{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-width:0;overflow-wrap:anywhere}
-textarea{width:100%;min-height:230px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:12px;font:inherit;color:inherit;background:var(--card)}
-.studio{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.chips .btn{font-weight:500;font-size:13px;padding:5px 10px}
-.score{font-size:48px;font-weight:650;letter-spacing:-.04em;line-height:1.1;margin-right:12px}
-.ans{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 120px;gap:12px;align-items:center;padding:10px 18px;border-top:1px solid var(--line)}
-.ans strong{display:block;font-size:15px}.ans small{display:block;color:var(--faint);font-size:12px}.ans .meter{width:64px}
-.miss{color:var(--risk)}.hit{color:var(--ok)}
-.word{display:inline-block;background:var(--soft);border-radius:5px;padding:1px 7px;margin:2px 4px 2px 0;font-size:12px}
-.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-.kpis .card{padding:16px 18px}.kpis b{display:block;font-size:30px;font-weight:650;letter-spacing:-.03em}.kpis strong{font-weight:600}.kpis span{display:block;color:var(--faint);font-size:12.5px}
-.key{display:flex;gap:16px;flex-wrap:wrap;color:var(--mute);font-size:12.5px}.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
-.group{display:grid;grid-template-columns:190px 1fr;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
-.line{display:grid;grid-template-columns:1fr 46px;gap:10px;align-items:center}.line .meter{width:100%;height:5px;margin:0}
-.line b{font-size:12px;font-weight:600}
-.scroll{overflow-x:auto}
-@media(max-width:1100px){.two,.studio{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:820px){
- .side{position:static;width:auto;flex-direction:row;flex-wrap:wrap}.brand{width:100%;padding-bottom:10px}.side small{display:none}main{margin:0;padding:16px 12px 40px}
- .flow{grid-template-columns:1fr}.arrow{transform:rotate(90deg);padding:2px}.stats,.kpis{grid-template-columns:1fr}.stats div+div{border-left:0}
- .stage{grid-template-columns:34px minmax(0,1fr)}.stage .ex{grid-column:2}.ans{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ans>div:last-child{grid-column:1/-1}
- .group{grid-template-columns:1fr}td,th{padding-left:10px;padding-right:10px}}
+body{background:var(--bg);color:var(--text);font:13.5px/1.5 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}button,select{cursor:pointer}a{color:inherit;text-decoration:none}:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+header{height:52px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:4px;padding:0 20px}
+.brand{font-weight:700;font-size:15px;margin-right:24px;display:flex;gap:8px;align-items:center}.brand i{width:18px;height:18px;border-radius:5px;background:var(--brand)}
+header a{padding:6px 12px;border-radius:6px;color:var(--mute);font-weight:600}header a.on{background:var(--soft);color:var(--brand)}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:6px 13px;font-weight:600;white-space:nowrap}.btn:hover{border-color:#b9c2c0}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}.btn.on{background:var(--soft);border-color:var(--brand);color:var(--brand)}
+h1{font-size:19px;font-weight:700;letter-spacing:-.01em}h2{font-size:13.5px;font-weight:700}.sub{color:var(--mute)}.faint{color:var(--faint);font-size:12px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;min-width:0}
+/* queue */
+.top{padding:18px 20px 12px;display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+.counts{display:flex;gap:8px;padding:0 20px 12px;flex-wrap:wrap}
+.counts button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 16px;text-align:left;min-width:118px}
+.counts button.on{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}.counts b{display:block;font-size:20px;line-height:1.2}.counts span{color:var(--mute);font-weight:600;font-size:12px}
+.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,480px);gap:14px;padding:0 20px 24px;align-items:start}
+.tools{display:flex;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}.tools input{flex:1;min-width:160px;border:1px solid var(--line);border-radius:7px;padding:6px 10px}
+.rows{max-height:calc(100vh - 270px);min-height:420px;overflow:auto}
+.item{display:grid;grid-template-columns:58px minmax(0,1fr) 92px;gap:12px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 14px}
+.item:hover{background:var(--bg)}.item.on{background:var(--soft)}
+.item .t{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block;font-weight:600}
+.badge{display:block;text-align:center;border-radius:6px;padding:4px 0;font-weight:700;font-size:14px}
+.Critical{background:#a4161a;color:#fff}.High{background:#f6d5c2;color:#8a3310}.Medium{background:#fbeebf;color:#6f5300}.Low{background:#dcebd8;color:#2c5b24}.None{background:#eceeee;color:#53605e}
+.state{font-size:12px;font-weight:600;color:var(--faint);text-align:right}.state.done{color:var(--good)}
+.detail{max-height:calc(100vh - 214px);min-height:476px;overflow:auto}
+.sec{padding:14px 18px;border-bottom:1px solid var(--line)}.sec:last-child{border:0}
+.score{font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1;margin-right:10px}.sev{font-weight:700;font-size:15px}
+.ruler{display:grid;grid-template-columns:39fr 30fr 20fr 11fr;gap:2px;margin:12px 0 4px;position:relative}
+.ruler i{height:8px;background:#a7c9a0}.ruler i:nth-child(2){background:#e9c46a}.ruler i:nth-child(3){background:#e07a3f}.ruler i:nth-child(4){background:#a4161a}
+.ruler b{position:absolute;top:-4px;height:16px;min-width:7px;background:var(--text);border:2px solid #fff;border-radius:3px}.ruler span{font-size:11px;color:var(--faint)}
+.ans{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 42px;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line);align-items:baseline}.ans:last-child{border:0}
+.ans span{color:var(--mute)}.ans em{font-style:normal;text-align:right;color:var(--faint);font-size:12px}
+.hit{color:var(--good)}.miss{color:var(--bad)}
+.doc{line-height:1.7;margin-top:8px;overflow-wrap:anywhere}mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+/* other pages */
+.page{max-width:1000px;margin:auto;padding:22px 20px 48px}
+.page .box{margin-top:14px}
+textarea{width:100%;min-height:150px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:10px}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}.flow div{padding:14px;overflow-wrap:anywhere}.flow div+div{border-left:1px solid var(--line)}.flow b{display:block}.flow p{color:var(--mute);font-size:12.5px}.flow code{font:600 11px ui-monospace,Consolas,monospace;color:var(--brand)}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:12px;color:var(--faint);padding:9px 18px;border-bottom:1px solid var(--line)}td{padding:9px 18px;border-bottom:1px solid var(--line)}tbody tr:last-child td{border:0}.num{text-align:right}.scroll{overflow-x:auto}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--text);color:#fff;padding:9px 16px;border-radius:8px;z-index:9}
+@media(max-width:960px){
+ header{height:auto;flex-wrap:wrap;padding:10px 12px}.brand{width:100%;margin-bottom:6px}
+ .top,.counts{padding-left:12px;padding-right:12px}.counts button{min-width:0;flex:1}
+ .work{grid-template-columns:minmax(0,1fr);padding:0 12px 24px}.rows{max-height:420px}.detail{max-height:none}
+ .flow{grid-template-columns:minmax(0,1fr)}.flow div+div{border-left:0;border-top:1px solid var(--line)}.page{padding:18px 12px 40px}td,th{padding-left:10px;padding-right:10px}}
 </style>
 </head>
 <body>
-<nav class="side"><div class="brand"><i></i>R2R Severity</div>
-  <a href="#overview">Overview</a><a href="#analyse">Analyse</a><a href="#pipeline">Pipeline</a><a href="#performance">Performance</a>
-  <small>Runs in your browser. Text is not sent anywhere.</small></nav>
+<header><div class="brand"><i></i>R2R Triage</div><a href="#queue">Queue</a><a href="#new">New advisory</a><a href="#model">Model</a></header>
 <main id="view"></main>
 <script>
 const D = __DATA__;
@@ -158,87 +135,147 @@ const rangeText = ([a,b]) => a === b ? a.toFixed(1) : `${a.toFixed(1)} – ${b.t
 const severity = s => s >= 9 ? "Critical" : s >= 7 ? "High" : s >= 4 ? "Medium" : s > 0 ? "Low" : "None";
 const sevTag = r => `<span class="tag${r[1] >= 7 ? " risk" : ""}">${severity(r[0]) === severity(r[1]) ? severity(r[0]) : severity(r[0]) + " to " + severity(r[1])}</span>`;
 
-/* ---- pages ---- */
-const card = (title, body) => `<section class="card">${title ? `<div class="t"><h2>${title}</h2></div>` : ""}${body}</section>`;
-const head = (t, sub, action = "") => `<div class="head"><div><h1>${t}</h1><p class="sub">${sub}</p></div>${action}</div>`;
-const meter = (v, color) => `<span class="meter"><i style="width:${v*100}%${color ? ";background:" + color : ""}"></i></span>`;
-const pct = v => Math.round(v * 100) + "%";
-const first = D.examples[0];
-
-function overview(){
-  const res = predict(first.text), range = scoreRange(res.out), mlp = R.models.mlp;
-  const node = (step, value, note, cls = "") => `<div class="node ${cls}"><small>${step}</small><strong>${value}</strong><span>${note}</span></div>`;
-  const arrow = '<div class="arrow">→</div>';
-  return head("How severe is a new vulnerability?", "R2R reads an advisory’s description and estimates the eight CVSS answers that set its severity score", '<a class="btn primary" href="#analyse">Analyse an advisory</a>') +
-    `<div class="gap">${card(`Example: ${esc(first.label.toLowerCase())} advisory (${esc(first.id)})`, `<div class="b"><div class="flow">
-      ${node("1 · Advisory text", res.tokens + " words", "written description")}${arrow}
-      ${node("2 · Text to numbers", "TF-IDF", "weighs the important words")}${arrow}
-      ${node("3 · Neural network", "8 answers", "PyTorch, one shared layer")}${arrow}
-      ${node("4 · Severity", rangeText(range) + " / 10", severity(range[1]) + " (CVSS formula)", range[1] >= 7 ? "risk" : "ok")}</div></div>
-      <div class="stats"><div><b>${R.rows.toLocaleString("en")}</b><span>advisories in the dataset</span></div><div><b>${mlp.f1.toFixed(2)}</b><span>macro-F1 on unseen test data (guessing: ${R.models.majority.f1.toFixed(2)})</span></div><div><b>${pct(mlp.exact)}</b><span>get all eight answers right</span></div></div>`)}</div>
-    <div class="two">${card("The eight questions it answers", `<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Question</th><th>Answer for this example</th></tr></thead><tbody>${METRICS.map(m => `<tr><td style="white-space:normal">${INFO[m][1]}</td><td><b>${INFO[m][2][res.out[m].value]}</b></td></tr>`).join("")}</tbody></table></div>`)}
-    ${card("Why this is useful", `<div class="b"><p>New advisories often arrive before anyone has scored them. A security team then has to read each one to decide what to fix first.</p><p style="margin-top:12px">R2R gives a first estimate in under a second, so the team can sort the queue.</p><h2 style="margin:20px 0 6px">What it does not do</h2><p class="sub">It does not scan code or prove that a package is vulnerable, and it can be wrong. A person should confirm the score.</p></div>`)}</div>`;
+/* ---- data ---- */
+const LEVELS = ["Critical","High","Medium","Low","None"];
+const store = {get(){ try { return JSON.parse(localStorage.getItem("r2r-reviewed")) || []; } catch { return []; } },
+  set(v){ try { localStorage.setItem("r2r-reviewed", JSON.stringify(v)); } catch {} }};
+const reviewed = new Set(store.get());
+function assess(item){
+  const res = predict(item.text);
+  if (res.x.length < 5) return null;
+  const range = scoreRange(res.out);
+  return {...item, range, level: severity(range[1]), title: item.title || item.text.split(/\s+#{1,6}\s|\n/)[0].slice(0,110),
+    vector: METRICS.map(m => `${m}:${res.out[m].value}`).join("/")};
 }
+let items = null;
+const ui = {level:"", q:"", state:"open", shown:60, id:null};
+const byRisk = (a,b) => b.range[1]-a.range[1] || b.date.localeCompare(a.date);
+const matches = () => items.filter(i => (!ui.level || i.level === ui.level) && (ui.state === "all" || (ui.state === "open") !== reviewed.has(i.id)) &&
+  (!ui.q || (i.id + " " + i.text).toLowerCase().includes(ui.q)));
 
-let input = first.text, chosen = first;
-function analysePage(){
-  return head("Analyse", "Paste a vulnerability description, or try an advisory the model never saw in training") +
-    `<div class="studio">${card("", `<div class="b"><div class="chips">${D.examples.map((e,i) => `<button class="btn" data-ex="${i}">${esc(e.label)}</button>`).join("")}</div>
-      <label class="sub" for="text">Advisory text (English)</label><textarea id="text">${esc(input)}</textarea>
-      <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn primary" id="run">Predict severity</button><button class="btn" id="clear">Clear</button></div></div>`)}
-      <div id="result" aria-live="polite"></div></div>`;
+/* ---- shared pieces ---- */
+const sevName = r => severity(r[0]) === severity(r[1]) ? severity(r[0]) : severity(r[0]) + " to " + severity(r[1]);
+const gauge = ([a,b]) => `<p><span class="score">${rangeText([a,b])}</span><span class="sev">${sevName([a,b])}</span></p>
+  <div class="ruler" role="img" aria-label="${rangeText([a,b])} out of 10"><i></i><i></i><i></i><i></i><b style="left:calc(${a*10}% - 3px);width:${(b-a)*10}%"></b></div>
+  <div class="ruler" style="margin:0"><span>Low</span><span>Medium</span><span>High</span><span>Critical</span></div>`;
+function marked(res){
+  const found = [...new Set(METRICS.flatMap(m => words(res, m, 2)))].sort((a,b) => b.length-a.length);
+  if (!found.length) return esc(res.text);
+  const pattern = found.map(w => w.split(" ").map(p => p.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("[^\\p{L}\\p{N}_]+")).join("|");
+  return res.text.split(new RegExp(`(?<![\\p{L}\\p{N}_])(${pattern})(?![\\p{L}\\p{N}_])`, "giu")).map((t,i) => i % 2 ? `<mark>${esc(t)}</mark>` : esc(t)).join("");
 }
-function show(){
-  const res = predict(input);
-  if (res.x.length < 5){ $("result").innerHTML = card("Result", '<p class="b miss">Not enough recognised words. Describe the vulnerability in a sentence or two of English.</p>'); return; }
-  const range = scoreRange(res.out), truth = chosen && chosen.text === input ? chosen.truth : null;
+function analysis(item, actions){
+  const res = predict(item.text), truth = item.truth;
   const right = truth ? METRICS.filter(m => truth[m] === res.out[m].value).length : 0;
-  $("result").innerHTML = card("Result", `<div class="b"><p><span class="score">${rangeText(range)}</span>${sevTag(range)}</p>
-    <p class="sub">${truth ? `Published score: <b>${rangeText(chosen.score)}</b>. The model got <b>${right} of 8</b> answers right.` : "Estimated CVSS 3.1 base score out of 10."}</p></div>` +
-    METRICS.map(m => { const o = res.out[m], w = words(res, m);
-      return `<div class="ans"><div><strong>${INFO[m][2][o.value]}</strong><small>${INFO[m][0]}: ${INFO[m][1]}</small>${truth ? `<small class="${truth[m] === o.value ? "hit" : "miss"}">${truth[m] === o.value ? "✓ matches the published answer" : "✗ published: " + INFO[m][2][truth[m]]}</small>` : ""}</div>
-        <div>${w.map(t => `<span class="word">${esc(t)}</span>`).join("")}</div><div>${meter(o.p)}<b>${pct(o.p)}</b></div></div>`; }).join("") +
-    '<p class="b faint">Grey words pushed that answer up the most. The percentage is the model’s confidence, not a guarantee.</p>');
+  return `<div class="sec"><p class="faint">${esc(item.id)}${item.date ? " · published " + item.date : ""}</p><div style="margin:8px 0 2px">${gauge(item.range)}</div></div>
+    ${actions ? `<div class="sec acts">${actions}</div>` : ""}
+    <div class="sec"><h2 style="margin-bottom:6px">Assessment</h2>${METRICS.map(m => { const o = res.out[m], wrong = truth && truth[m] !== o.value;
+      return `<div class="ans"><span>${INFO[m][0]}</span><div><b>${INFO[m][2][o.value]}</b>${wrong ? `<div class="miss faint">published: ${INFO[m][2][truth[m]]}</div>` : ""}</div><em title="Model confidence">${Math.round(o.p*100)}%</em></div>`; }).join("")}
+      ${truth ? `<p class="faint" style="margin-top:8px">Published score ${rangeText(item.score)} · model matched ${right} of 8</p>` : ""}</div>
+    <div class="sec"><h2>Advisory text</h2><p class="doc">${marked(res)}</p><p class="faint" style="margin-top:8px"><mark>Highlighted</mark> words influenced the result most.</p></div>`;
 }
 
-function pipelinePage(){
-  const res = predict(first.text), range = scoreRange(res.out);
-  const heaviest = [...res.x].sort((a,b) => b[1]-a[1]).slice(0,4);
-  const stage = (n, title, code, text, example) => `<div class="stage"><span class="n">${n}</span><div><h2>${title}<code>${code}</code></h2><p>${text}</p></div><div class="ex">${example}</div></div>`;
-  return head("ML Pipeline", `One real test advisory (${esc(first.id)}) followed through every step`) +
-    card("", stage(1,"Clean the text","scrub","Removes anything that states the answer, such as a written CVSS score or severity word, and any pasted secrets.",`<span class="faint">“${esc(res.text.slice(0,150))}…”</span>`) +
-      stage(2,"Turn words into numbers","TfidfVectorizer",`Rare, telling words get more weight. The ${VOCAB.length.toLocaleString("en")} words and word pairs were learned from training data only.`, heaviest.map(([i,v]) => `<span class="word">${esc(VOCAB[i])} <b>${v.toFixed(2)}</b></span>`).join("")) +
-      stage(3,"Shared layer","Linear → ReLU → Dropout",`${res.x.length} non-zero numbers become ${H} learned features used by all eight questions.`,`<b>${res.hidden.filter(v => v > 0).length} of ${H}</b> features are active`) +
-      stage(4,"Eight output heads","Softmax",`One small layer per CVSS question picks the most likely answer.`, METRICS.map(m => `<span class="word">${m}:${res.out[m].value}</span>`).join("")) +
-      stage(5,"Severity score","CVSS 3.1 formula","The official formula turns the eight answers into a score. It is a fixed rule, not machine learning.",`<b style="font-size:20px">${rangeText(range)}</b> ${sevTag(range)}`));
+/* ---- queue ---- */
+function queuePage(){
+  return `<div class="top"><div><h1>Advisory triage queue</h1><p class="sub">New security advisories, ranked by the severity our model estimates from their text. Start at the top.</p></div>
+      <div class="acts"><label class="btn">Import OSV JSON<input id="file" type="file" accept=".json,application/json" multiple hidden></label><button class="btn primary" id="export">Export CSV</button></div></div>
+    <div class="counts" id="counts"></div>
+    <div class="work"><section class="box"><div class="tools"><input id="q" type="search" placeholder="Search by package, ID or keyword" aria-label="Search" value="${esc(ui.q)}">
+        ${[["open","To review"],["done","Reviewed"],["all","All"]].map(([k,l]) => `<button class="btn${ui.state === k ? " on" : ""}" data-state="${k}">${l}</button>`).join("")}</div>
+        <div class="rows" id="rows"></div></section><aside class="box detail" id="detail" aria-live="polite"></aside></div>`;
+}
+function draw(){
+  const list = matches();
+  $("counts").innerHTML = LEVELS.slice(0,4).map(l => `<button data-level="${l}" class="${ui.level === l ? "on" : ""}"><b>${items.filter(i => i.level === l && !reviewed.has(i.id)).length}</b><span>${l} to review</span></button>`).join("");
+  if (!list.some(i => i.id === ui.id)) ui.id = list[0] ? list[0].id : null;
+  $("rows").innerHTML = list.slice(0,ui.shown).map(i => `<button class="item${i.id === ui.id ? " on" : ""}" data-id="${esc(i.id)}"><span class="badge ${i.level}">${i.range[1].toFixed(1)}</span>
+      <span style="min-width:0"><span class="t">${esc(i.title)}</span><span class="faint">${esc(i.id)}${i.date ? " · " + i.date : ""}</span></span>
+      <span class="state${reviewed.has(i.id) ? " done" : ""}">${reviewed.has(i.id) ? "Reviewed" : i.level}</span></button>`).join("") +
+    (list.length > ui.shown ? `<p style="padding:12px;text-align:center"><button class="btn" id="more">Show more (${list.length - ui.shown} left)</button></p>` : "") +
+    (list.length ? "" : '<p class="sec sub">Nothing matches these filters.</p>');
+  detail();
+}
+function detail(){
+  const item = items.find(i => i.id === ui.id);
+  $("detail").innerHTML = item ? analysis(item, `<button class="btn primary" data-review="${esc(item.id)}">${reviewed.has(item.id) ? "Move back to queue" : "Mark as reviewed"}</button>`) : '<p class="sec sub">Select an advisory.</p>';
+  $("detail").scrollTop = 0;
+}
+function toast(text){ const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role","status"); t.textContent = text; document.body.append(t); setTimeout(() => t.remove(), 4000); }
+/* one bad record is skipped and counted, never stops the import */
+async function importFiles(files){
+  let added = 0, skipped = 0;
+  for (const file of files){
+    let records;
+    try { const data = JSON.parse(await file.text()); records = Array.isArray(data) ? data : [data]; }
+    catch { skipped++; continue; }
+    for (const r of records){
+      const text = r && [r.summary, r.details].filter(v => typeof v === "string").join(" ");
+      const item = r && typeof r.id === "string" && text ? assess({id:r.id, date:String(r.published || "").slice(0,10), text, title:r.summary}) : null;
+      if (!item){ skipped++; continue; }
+      items = items.filter(i => i.id !== item.id); items.push(item); added++; ui.id = item.id;
+    }
+  }
+  items.sort(byRisk); Object.assign(ui, {level:"", q:"", state:"all"}); route();
+  toast(`Imported ${added} advisor${added === 1 ? "y" : "ies"}${skipped ? `, skipped ${skipped} invalid` : ""}.`);
+}
+function exportCsv(){
+  const cell = v => { let s = String(v); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g,'""')}"`; };
+  const csv = ["id,published,severity,score_low,score_high,vector,reviewed", ...matches().map(i => [i.id,i.date,i.level,i.range[0],i.range[1],i.vector,reviewed.has(i.id)].map(cell).join(","))].join("\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download = "r2r-triage.csv"; a.click();
 }
 
-function performance_(){
-  const {mlp, logreg, majority} = R.models, C = {mlp:"var(--brand)", logreg:"#d97706", majority:"#aab3c2"};
-  const N = {mlp:"Neural network (PyTorch)", logreg:"Logistic regression", majority:"Always guess the common answer"};
-  const names = ["mlp","logreg","majority"];
+/* ---- new advisory ---- */
+let draft = "";
+function newPage(){
+  return `<div class="page"><h1>Assess a new advisory</h1><p class="sub">Paste the description of a flaw that has no severity score yet.</p>
+    <div class="box sec"><textarea id="text" aria-label="Advisory description in English" placeholder="Example: A crafted URL lets an attacker read any file on the server without logging in.">${esc(draft)}</textarea>
+      <div class="acts"><button class="btn primary" id="run">Assess</button></div></div><div id="result" aria-live="polite"></div></div>`;
+}
+let pending = null;
+function run(){
+  draft = $("text").value;
+  pending = assess({id:"MANUAL-" + (items.filter(i => i.id.startsWith("MANUAL-")).length + 1), date:"", text:draft});
+  $("result").innerHTML = pending ? `<div class="box">${analysis(pending, '<button class="btn primary" id="add">Add to queue</button>')}</div>`
+    : '<div class="box sec miss">Not enough recognised words. Describe the vulnerability in a sentence or two of English.</div>';
+}
+
+/* ---- model ---- */
+function modelPage(){
+  const names = ["mlp","logreg","majority"], N = {mlp:"Neural network (PyTorch), used here", logreg:"Logistic regression", majority:"Always guess the common answer"};
   const day = s => new Date(s).toLocaleDateString("en-GB",{month:"short",year:"numeric"});
-  const bar = (n,v) => `<div class="line" title="${N[n]}: ${v.toFixed(3)}">${meter(v, C[n])}<b>${v.toFixed(2)}</b></div>`;
-  return head("Model performance", `Tested on the ${R.splits[2].rows} newest advisories, which the model never saw`) +
-    `<div class="kpis gap">${names.map(n => `<div class="card"><b>${R.models[n].f1.toFixed(3)}</b><strong>${N[n]}</strong><span>Mean macro-F1 · all eight right: ${(R.models[n].exact*100).toFixed(1)}%</span></div>`).join("")}</div>
-    <div class="gap">${card("", `<div class="b"><p><b>Reading this:</b> the neural network and the simpler logistic regression are close. Logistic regression is slightly better on macro-F1 (${logreg.f1.toFixed(3)} against ${mlp.f1.toFixed(3)}); the network gets all eight answers right more often (${pct(mlp.exact)} against ${pct(logreg.exact)}). Both are far better than guessing.</p><p class="faint" style="margin-top:6px">Macro-F1 runs from 0 to 1 and counts rare answers as much as common ones, so it cannot be inflated by always guessing the common one.</p></div>`)}</div>
-    <div class="gap">${card("Macro-F1 for each question", `<div class="b"><p class="key" style="margin-bottom:10px">${names.map(n => `<span><i style="background:${C[n]}"></i>${N[n]}</span>`).join("")}</p>${METRICS.map(m => `<div class="group"><span>${INFO[m][0]}</span><div>${names.map(n => bar(n, R.models[n].per[m])).join("")}</div></div>`).join("")}</div>`)}</div>
-    ${card("Split by publication date, oldest first", `<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Part</th><th class="num">Advisories</th><th>Published</th><th>Used for</th></tr></thead><tbody>${R.splits.map((s,i) => `<tr><td><b>${["Train","Validation","Test"][i]}</b></td><td class="num">${s.rows}</td><td>${day(s.from)} – ${day(s.to)}</td><td style="white-space:normal">${["Learning the weights","Choosing settings (Optuna) and early stopping","Final score only"][i]}</td></tr>`).join("")}</tbody></table></div>`)}`;
+  const table = (head, rows) => `<div class="scroll"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="page"><h1>How the model works</h1><p class="sub">It learned from ${R.rows.toLocaleString("en")} real PyPI advisories that already had expert scores.</p>
+    <div class="box flow">${[["1 · Clean","scrub","Removes written scores and severity words so it cannot copy the answer."],["2 · Convert","TfidfVectorizer",`Turns text into numbers using ${VOCAB.length.toLocaleString("en")} words and word pairs.`],["3 · Learn","PyTorch, shared layer",`${H} features shared by all questions.`],["4 · Answer","8 output heads","Attack route, difficulty, access needed and impact."],["5 · Score","CVSS 3.1 formula","A fixed official formula. Not machine learning."]].map(s => `<div><b>${s[0]}</b><code>${s[1]}</code><p>${s[2]}</p></div>`).join("")}</div>
+    <div class="box">${table(`<th>Test on ${R.splits[2].rows} unseen advisories</th><th class="num">Mean macro-F1</th><th class="num">All eight right</th>`, names.map(n => `<tr><td><b>${N[n]}</b></td><td class="num">${R.models[n].f1.toFixed(3)}</td><td class="num">${(R.models[n].exact*100).toFixed(1)}%</td></tr>`).join(""))}
+      <p class="sec" style="border-top:1px solid var(--line)">The network and logistic regression are close. Logistic regression is slightly higher on macro-F1; the network gets all eight answers right more often. Both are far from perfect, so a person reviews every result.</p></div>
+    <div class="box">${table('<th>Question</th><th class="num">Neural network</th><th class="num">Logistic regression</th><th class="num">Guessing</th>', METRICS.map(m => `<tr><td>${INFO[m][0]}</td>${names.map(n => `<td class="num">${R.models[n].per[m].toFixed(2)}</td>`).join("")}</tr>`).join(""))}</div>
+    <div class="box">${table('<th>Split by date</th><th class="num">Advisories</th><th>Published</th>', R.splits.map((s,i) => `<tr><td><b>${["Train","Validation","Test"][i]}</b></td><td class="num">${s.rows}</td><td>${day(s.from)} – ${day(s.to)}</td></tr>`).join(""))}</div>
+    <p class="faint" style="margin-top:12px">The queue replays the test period. Everything runs in your browser and nothing you type or import is sent anywhere.</p></div>`;
 }
 
+/* ---- router and events ---- */
 function route(){
-  const hash = location.hash.slice(1), name = ["overview","analyse","pipeline","performance"].includes(hash) ? hash : "overview";
-  $("view").innerHTML = {overview, analyse:analysePage, pipeline:pipelinePage, performance:performance_}[name]();
-  if (name === "analyse") show();
-  document.querySelectorAll(".side a").forEach(a => a.classList.toggle("on", a.hash === "#"+name));
+  const hash = location.hash.slice(1), name = ["queue","new","model"].includes(hash) ? hash : "queue";
+  $("view").innerHTML = {queue:queuePage, new:newPage, model:modelPage}[name]();
+  if (name === "queue") draw();
+  document.querySelectorAll("header a").forEach(a => a.classList.toggle("on", a.hash === "#"+name));
   scrollTo(0,0);
 }
 document.addEventListener("click", e => {
-  const ex = e.target.closest("[data-ex]");
-  if (ex){ chosen = D.examples[+ex.dataset.ex]; input = chosen.text; $("text").value = input; show(); }
-  else if (e.target.id === "run"){ input = $("text").value; show(); if (innerWidth <= 1100) $("result").scrollIntoView({behavior:"smooth"}); }
-  else if (e.target.id === "clear"){ input = ""; chosen = null; $("text").value = ""; $("result").innerHTML = ""; $("text").focus(); }
+  const b = e.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  if (d.level){ ui.level = ui.level === d.level ? "" : d.level; ui.shown = 60; draw(); }
+  else if (d.state){ ui.state = d.state; ui.shown = 60; route(); }
+  else if (d.id){ ui.id = d.id; document.querySelectorAll(".item").forEach(x => x.classList.toggle("on", x === b)); detail(); if (innerWidth <= 960) $("detail").scrollIntoView({behavior:"smooth"}); }
+  else if (d.review){ reviewed.has(d.review) ? reviewed.delete(d.review) : reviewed.add(d.review); store.set([...reviewed]); draw(); }
+  else if (b.id === "more"){ const at = $("rows").scrollTop; ui.shown += 60; draw(); $("rows").scrollTop = at; }
+  else if (b.id === "export") exportCsv();
+  else if (b.id === "run") run();
+  else if (b.id === "add"){ items.push(pending); items.sort(byRisk); Object.assign(ui, {level:"", q:"", state:"all", id:pending.id, shown:2000}); draft = ""; location.hash = "queue"; toast("Added to the queue."); }
 });
+document.addEventListener("input", e => { if (e.target.id === "q"){ ui.q = e.target.value.trim().toLowerCase(); ui.shown = 60; draw(); } });
+document.addEventListener("change", e => { if (e.target.id === "file") importFiles([...e.target.files]); });
+items = D.queue.map(assess).filter(Boolean).sort(byRisk);
 addEventListener("hashchange", route); route();
 </script>
 </body>
