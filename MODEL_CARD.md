@@ -30,7 +30,7 @@ The shared layer has 128 units, with dropout 0.387 and at most 50,000 features. 
 
 These values are from the [saved neural results](artifacts/metrics_test.json). Per-metric
 balanced accuracy, class-level support and confusion matrices are recorded there.
-The baseline comparison with Member B and the R2R seed-cohort report are pending.
+See [BASELINES](docs/BASELINES.md) and the [evaluation reports](evaluation/README.md) for the comparison and R2R results.
 
 ## Limitations and responsible use
 
