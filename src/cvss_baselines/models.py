@@ -8,7 +8,7 @@ from collections.abc import Mapping
 import numpy as np
 import pandas as pd
 from sklearn.exceptions import ConvergenceWarning
-from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from threadpoolctl import threadpool_limits
 
@@ -33,15 +33,20 @@ def majority(train: pd.DataFrame, test: pd.DataFrame) -> pd.DataFrame:
     return _frame(test, "majority", {f"{m}_pred": train[m].mode().iloc[0] for m in METRICS})
 
 
-def make_vectorizer(cfg: dict, max_features: int) -> TfidfVectorizer:
-    """The neural track's text features, so that only the model differs between the two."""
-    return TfidfVectorizer(
-        ngram_range=(1, cfg["tfidf"]["ngram_max"]),
-        min_df=cfg["tfidf"]["min_df"],
-        max_features=max_features,
-        sublinear_tf=True,
-        strip_accents="unicode",
-    )
+def fit_vectorizer(cfg: dict, max_features: int, text: pd.Series) -> TfidfVectorizer:
+    """The neural track's text features, so that only the model differs between the two.
+
+    The vocabulary is the `max_features` most frequent terms, with ties in alphabetical order.
+    scikit-learn's own `max_features` leaves ties to an unstable sort whose result depends on the
+    processor. Thousands of terms tie at the cutoff here, so machines disagreed on predictions.
+    """
+    options = {"ngram_range": (1, cfg["tfidf"]["ngram_max"]), "strip_accents": "unicode"}
+    counter = CountVectorizer(min_df=cfg["tfidf"]["min_df"], **options)
+    totals = np.asarray(counter.fit_transform(text).sum(axis=0)).ravel()
+    terms = counter.get_feature_names_out()  # alphabetical, so a stable sort settles ties
+    kept = np.argsort(-totals, kind="stable")[:max_features]
+    vocabulary = sorted(terms[kept])
+    return TfidfVectorizer(vocabulary=vocabulary, sublinear_tf=True, **options).fit(text)
 
 
 def fit_classifier(cfg: dict, c: float, x, y: pd.Series) -> LogisticRegression:
@@ -67,8 +72,8 @@ class LogReg:
         for m in METRICS:
             if set(train[m]) != set(self.classes[m]):
                 raise ValueError(f"{m}: training labels differ from the label spec")
-        self.vectorizer = make_vectorizer(self.cfg, self.params["max_features"])
-        x = self.vectorizer.fit_transform(train["text"])
+        self.vectorizer = fit_vectorizer(self.cfg, self.params["max_features"], train["text"])
+        x = self.vectorizer.transform(train["text"])
         self.classifiers = {
             m: fit_classifier(self.cfg, self.params["C"][m], x, train[m]) for m in METRICS
         }

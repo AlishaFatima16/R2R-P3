@@ -65,7 +65,7 @@ The search covers three vocabulary sizes and seven values of `C`. Ties go to the
 ### Tuned model compared with Member C's reference model
 
 Member C's evaluation includes its own logistic regression with fixed settings (`C = 1`, up to
-50,000 features). Its test mean macro-F1 is 0.636, and the tuned model here has 0.623. With Member
+50,000 features). Its test mean macro-F1 is 0.636, and the tuned model here has 0.624. With Member
 C's settings, this code gives the same prediction for every advisory and metric, so the difference
 comes from the settings alone.
 
@@ -124,6 +124,10 @@ scores = score_predictions(pred, spec)
 
 ## Reproducibility
 
+- Vocabulary ties are settled alphabetically. The 30,000-term limit falls among thousands of terms
+  with the same count, and scikit-learn's `max_features` picks between them in an order that depends
+  on the processor. That changed some predictions between machines, so `fit_vectorizer` makes the
+  choice itself.
 - The same input gives byte-identical files on the same machine with the versions in `constraints.txt`.
 - Tests refit the models and compare them with the committed files. Probabilities may differ by up
   to 0.0001 to allow for other platforms, but labels and scores must be equal.

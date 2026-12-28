@@ -102,6 +102,29 @@ def test_vocabulary_comes_from_training_text_only(data):
     assert "heldoutword" not in model.vectorizer.vocabulary_
 
 
+def test_vocabulary_ties_are_broken_alphabetically():
+    """scikit-learn leaves ties at the max_features cutoff to an unstable sort, whose result
+    depends on the processor. Here 2,000 words appear twice and compete for 1,000 places."""
+    counts = {f"w{i:04d}": 2 if i % 3 else 3 + i % 5 for i in range(3000)}
+    text = pd.Series([" ".join(word for word, n in counts.items() for _ in range(n))])
+    frequent = [word for word, n in counts.items() if n > 2]
+    tied = [word for word, n in counts.items() if n == 2]
+    cfg = {"tfidf": {"ngram_max": 1, "min_df": 1}}
+    vectorizer = models.fit_vectorizer(cfg, len(frequent) + 1000, text)
+    assert sorted(vectorizer.vocabulary_) == sorted(frequent + tied[:1000])
+
+
+def test_vocabulary_without_ties_matches_scikit_learn(data):
+    from sklearn.feature_extraction.text import TfidfVectorizer
+
+    text = data[0].text
+    options = {"ngram_range": (1, 2), "sublinear_tf": True, "strip_accents": "unicode"}
+    theirs = TfidfVectorizer(min_df=1, max_features=100_000, **options).fit(text)
+    ours = models.fit_vectorizer(CFG, 100_000, text)
+    assert ours.vocabulary_ == theirs.vocabulary_
+    assert (ours.transform(text) != theirs.transform(text)).nnz == 0
+
+
 def test_predictions_do_not_depend_on_anything_but_text(data):
     model, test = fit(data)
     blind = test[["group_id", "split", "text"]]

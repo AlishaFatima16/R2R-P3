@@ -10,7 +10,7 @@ from sklearn.metrics import f1_score
 from cvss_neural import METRICS
 from cvss_neural.dataset import load_dataset
 
-from .models import fit_classifier, make_vectorizer
+from .models import fit_classifier, fit_vectorizer
 
 
 def select(table: pd.DataFrame) -> dict:
@@ -40,8 +40,8 @@ def run(cfg: dict, data_dir: Path) -> tuple[dict, pd.DataFrame]:
     train, val = (df[df["split"] == s] for s in ("train", "val"))
     rows = []
     for size in cfg["search"]["max_features"]:
-        vectorizer = make_vectorizer(cfg, size)
-        x_train = vectorizer.fit_transform(train["text"])
+        vectorizer = fit_vectorizer(cfg, size, train["text"])
+        x_train = vectorizer.transform(train["text"])
         x_val = vectorizer.transform(val["text"])
         for c in cfg["search"]["C"]:
             for m in METRICS:
