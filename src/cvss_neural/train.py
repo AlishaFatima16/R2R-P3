@@ -19,6 +19,7 @@ from sklearn.metrics import f1_score
 from torch import nn
 
 from . import METRICS
+from .batches import AdvisoryDataset, make_loader
 from .features import to_dense
 from .model import MultiHeadMLP
 
@@ -73,7 +74,7 @@ def fit(params: dict, X_tr, y_tr: dict, X_va, y_va: dict, classes: dict, train_c
                          {m: len(classes[m]) for m in METRICS})
     opt = torch.optim.AdamW(model.parameters(), lr=params["lr"], weight_decay=params["weight_decay"])
     losses = {m: nn.CrossEntropyLoss(weight=class_weights(y_tr[m], len(classes[m]))) for m in METRICS}
-    y_tr_t = {m: torch.from_numpy(y_tr[m]) for m in METRICS}
+    data = AdvisoryDataset(X_tr, y_tr)
     rng = np.random.default_rng(train_cfg["seed"])
     bs, n = train_cfg["batch_size"], X_tr.shape[0]
 
@@ -81,15 +82,14 @@ def fit(params: dict, X_tr, y_tr: dict, X_va, y_va: dict, classes: dict, train_c
     history, waited = [], 0
     for epoch in range(1, train_cfg["max_epochs"] + 1):
         model.train()
-        total, order = 0.0, rng.permutation(n)
-        for start in range(0, n, bs):
-            idx = order[start:start + bs]
-            out = model(to_dense(X_tr[idx]))
-            loss = sum(losses[m](out[m], y_tr_t[m][idx]) for m in METRICS)
-            opt.zero_grad()
-            loss.backward()
-            opt.step()
-            total += loss.item() * len(idx)
+        total = 0.0
+        for xb, yb in make_loader(data, bs, rng.permutation(n)):
+            out = model(xb)                                          # forward
+            loss = sum(losses[m](out[m], yb[m]) for m in METRICS)    # one loss per head, added
+            opt.zero_grad()      # clear old gradients: PyTorch adds new ones to them
+            loss.backward()      # compute the gradient of the loss for every weight
+            opt.step()           # move the weights a small step
+            total += loss.item() * len(xb)
 
         val_probs = evaluate(model, X_va)
         # same weighted loss as training, computed from the eval-mode probabilities

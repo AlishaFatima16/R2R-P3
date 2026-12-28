@@ -66,3 +66,27 @@ def test_fit_learns_and_is_reproducible(cfg):
     assert a.best_val_macro_f1 > 0.9                  # the synthetic task is learnable
     assert a.best_val_macro_f1 == b.best_val_macro_f1 and a.history == b.history
     assert not a.model.training
+
+
+def test_loader_gives_the_shuffled_batches_without_touching_the_global_seed():
+    from cvss_neural.batches import AdvisoryDataset, make_loader
+
+    X, y, *_ = _data()
+    data = AdvisoryDataset(X, y)
+    assert len(data) == X.shape[0]
+    row, labels = data[3]
+    assert row.shape == (X.shape[1],) and set(labels) == set(METRICS)
+
+    order = np.random.default_rng(42).permutation(len(data))
+    torch.manual_seed(0)
+    expected_next = torch.rand(1)
+    torch.manual_seed(0)
+    batches = list(make_loader(data, 16, order))
+    # dropout must see the same random numbers as before, so loading may not use any
+    assert torch.equal(torch.rand(1), expected_next)
+
+    assert len(batches) == -(-len(data) // 16)
+    for start, (xb, yb) in zip(range(0, len(data), 16), batches):
+        idx = order[start:start + 16]
+        assert torch.equal(xb, to_dense(X[idx]))
+        assert all(torch.equal(yb[m], torch.from_numpy(y[m][idx])) for m in METRICS)

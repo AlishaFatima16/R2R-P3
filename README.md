@@ -24,6 +24,7 @@ For the tested Python 3.12 stack, add `-c constraints.txt` to the install comman
 On Linux, install the CPU wheel first with
 `python -m pip install -c constraints.txt torch --index-url https://download.pytorch.org/whl/cpu`.
 Use that same constraint file for the editable install. PyPI supplies the Windows CPU wheel.
+`requirements.txt` lists the same versions for a plain `pip install -r requirements.txt`.
 The package requires Python 3.11 or later. The pinned replay stack and local verification use 3.12.
 
 The default demo reads the checked-in Parquet files and saved neural metrics, displays one
