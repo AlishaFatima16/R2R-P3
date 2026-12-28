@@ -49,6 +49,7 @@ For flags, pass `ARGS`, for example `make integration-check ARGS=--strict`.
 | `mlflow --run final-replay` | Inspect the local experiment and registered versions. Add `--serve` for the UI on `127.0.0.1:5000` |
 | `baseline`, `evaluate` | Invoke the delivered owner CLI when output is absent, or check its saved handoff |
 | `integration-check` | Validate available handoffs and report missing prerequisites |
+| `integration-check --auto` | Automatically select strict verification when both team entry points exist |
 | `integration-check --strict` | Require both adapters and validate their saved or freshly produced outputs |
 
 `demo --smoke` trains for one epoch on synthetic text. `demo --live --run final-replay`
@@ -71,8 +72,8 @@ not reproduce the team's 20-trial study. CPU training can take several minutes.
 | Shared TF-IDF and PyTorch MLP | 0.6193 | 0.1742 |
 | Neural-track majority reference | 0.3096 | 0.0011 |
 
-The majority reference comes from Alisha’s neural track. The Member B logistic regression and
-Member C comparison are pending. Exact match uses the mapped classes, including `AV=L+P`.
+The majority reference comes from Alisha’s neural track. Check the latest Actions summary for the
+Member B logistic regression and Member C comparison status. Exact match uses the mapped classes, including `AV=L+P`.
 See the [saved per-class reports](artifacts/results.md). The committed package includes the
 processed data, predictions and metrics. Live inference requires local registered weights.
 The public GitHub release list was empty when this handoff was checked.
@@ -81,8 +82,8 @@ The public GitHub release list was empty when this handoff was checked.
 
 1. Run `python -m r2r_project demo`. Point to the verified dataset fingerprint, the held-out
    dates, the class merge and the eight saved predictions.
-2. Explain the independent majority reference. Use `python -m r2r_project baseline` and
-   `python -m r2r_project evaluate` only after the owners supply their integrations.
+2. Explain the independent majority reference. Run `python -m r2r_project evaluate` to check C’s reference reports.
+   The team comparison also requires B’s validated baseline files.
 3. Show the [training history](artifacts/training_history.csv) and saved MLflow run ID.
    A clean clone has neither a local registry nor a database. With a local study, inspect
    `python -m r2r_project mlflow --run tuning`. A validation trial has no final weights.
@@ -91,14 +92,14 @@ The public GitHub release list was empty when this handoff was checked.
 
 ## Team and handoffs
 
-| Owner | Scope | Current status |
+| Owner | Scope | At integration review |
 |---|---|---|
 | Alisha | OSV snapshot, grouping, scrubbing, splits, neural training, Optuna, independent majority reference and MLflow | Frozen handoff verified |
 | Member B | Majority and TF-IDF logistic regression, CVSS 3.1 scores and ranges | Pending |
-| Member C | Model comparison, class-wise reports, qualitative errors and R2R seed cohort | Pending |
+| Member C | Model comparison, class-wise reports, qualitative errors and R2R seed cohort | [Reference evaluation](evaluation/README.md) merged in PR #1 |
 | Muhammad Talha Tahir · Member D | Repository entry points, CI, replay, provenance, model card, demo and handoff validation | Implemented |
 
-The following interfaces are proposed adapters until B and C publish their code. Changes to
+The following interfaces define the adapters for B and C. Changes to
 their actual modules or filenames require an adapter update in `src/r2r_project/integration.py`.
 
 **Predictions.** One Parquet per model for the full `test` split in the pinned
@@ -118,32 +119,35 @@ vector retains range semantics even if its endpoints coincide. The report contai
 `models[model]` with `mean_macro_f1`, `exact_vector_match`, `coverage` in [0,1] and
 `mean_width` in [0,10].
 
-**Member C.** Implement
-`python -m cvss_evaluation --data-dir DIR --output-dir DIR --mlp FILE --majority FILE --logreg FILE`. Under `outputs/evaluation/`, supply
-`comparison.json` and `errors.md`. The report contains `models[model]` with
-`mean_macro_f1`, `exact_vector_match`, and `per_metric[metric]` with `macro_f1`,
-`balanced_accuracy`, `per_class[label]` precision/recall/f1, and
-`confusion_matrix` with `labels` and `matrix`. Include `r2r_seed` with the cohort
-`source`, row count `rows`, and `mean_macro_f1` keyed by `mlp`, `majority` and `logreg`.
-Use the complete test population. For each matrix, sort the mapped labels, with observed classes
-on rows and predictions on columns.
+Include `dataset_sha256`, `split` set to `test`, `rows` and `prediction_sha256` in
+`baseline.json`. Map each model ID to the SHA-256 digest of its Parquet bytes.
+Support `--help` without side effects. Write to the supplied output directory.
+If no saved results exist, the automatic check runs B's CLI and validates its outputs.
 
-**Both reports.** Include `dataset_sha256`, `split: "test"`, `rows` and
-`prediction_sha256` mapping every model ID to the SHA-256 of its Parquet bytes. Both CLIs
-must support `--help` without side effects. Write to the supplied output directory.
-Strict mode can execute the new CLI if the output directory is absent. It validates a staged
-handoff before publishing it, then reuses the verified files on later runs.
+**Member C.** The [evaluation guide](evaluation/README.md) describes the independent
+reference models and the original seed join. The project checks the committed reports
+for 924 held-out groups and 232 groups in the R2R subset. It uses the frozen membership
+in `evaluation/reports/seed_matches.csv`. The reference models are separate from B's
+submission. Once B supplies valid predictions, the adapter calls C's evaluator for
+both slices in a temporary directory and checks the full-set results against A and B.
+C's published reports stay unchanged. The original export is needed for C's separate
+raw membership tests, outside the normal CI job.
 
 ## Final integration
+
+GitHub Actions selects the mode automatically for each pull request and push to main.
+For a local run, use `python -m r2r_project integration-check --auto`.
+When both `src/cvss_baselines/__main__.py` and `evaluation/evaluate.py`
+are present, this selects the same checks as the explicit strict command below.
+A missing owner leaves the team status pending. A broken handoff or removal of a
+previously present entry point fails the CI check. The baseline may run before C arrives.
 
 ```powershell
 python -m r2r_project integration-check --strict
 ```
 
 The default check reports missing owners as pending. Invalid submitted files fail immediately.
-Strict mode requires both source entry points and can stage missing reports. When a fitting or comparison stage has already
-published a valid report it is reused. Archive the B and C output directories together before
-a planned replacement. A new CLI with different arguments requires an adapter update.
+Strict mode requires both source entry points and can stage missing baseline files. Archive B's outputs before a planned replacement. A new CLI with different arguments requires an adapter update.
 
 ## Repository and CI
 
@@ -151,9 +155,11 @@ a planned replacement. A new CLI with different arguments requires an adapter up
 existing tools, `data/processed/` and `artifacts/` are the frozen handoff, and
 `config/handoff.sha256` records its fingerprints. Tests live under `tests/`.
 
-The workflow runs on pull requests and main pushes. In GitHub, open **Actions → Project 3
-reproducibility → Run workflow**. Leave **strict** off for the current handoff. Enable it
-after B and C deliver compatible outputs. The job summary reports pending components.
+Open **Actions → Project 3 reproducibility** to see the latest summary on Linux and Windows.
+A green job with **PENDING TEAM COMPONENTS** confirms only the available handoffs.
+Look for **FULL INTEGRATION PASSED** on both systems. No manual trigger is needed
+for a normal merge. The optional **Run workflow** button can force strict verification
+early, which will fail if either entry point is missing.
 
 The model relies on the information available in advisory text. Rare classes, disputed labels,
 time shifts and residual clues can affect results. Review the original advisory before assigning

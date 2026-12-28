@@ -13,7 +13,7 @@ from cvss_neural.config import ROOT, load_config
 from cvss_neural.data import SnapshotError, verify_snapshot
 
 from .contracts import require, validate
-from .integration import integrate
+from .integration import automatic_plan, integrate
 from .neural import EXAMPLE, predict, smoke, staged_run, tracking, workspace
 
 PACKAGES = (
@@ -65,8 +65,12 @@ def parser():
         if name == "mlflow":
             cmd.add_argument("--serve", action="store_true", help="start UI on 127.0.0.1")
         if name == "integration-check":
-            cmd.add_argument(
+            mode = cmd.add_mutually_exclusive_group()
+            mode.add_argument(
                 "--strict", action="store_true", help="require both team CLIs and outputs"
+            )
+            mode.add_argument(
+                "--auto", action="store_true", help="require strict checks once both CLIs arrive"
             )
         if name == "train":
             cmd.add_argument(
@@ -170,12 +174,14 @@ def run(args):
         return 0
     if command in {"demo", "reproduce", "evaluate"}:
         results(bundle)
-    pending = integrate(
-        ROOT,
-        bundle,
-        strict=getattr(args, "strict", False),
-        target=command if command in {"baseline", "evaluate"} else None,
-    )
+    strict = getattr(args, "strict", False)
+    target = command if command in {"baseline", "evaluate"} else None
+    if getattr(args, "auto", False):
+        strict, target = automatic_plan(ROOT, os.environ.get("R2R_BASE_SHA", ""))
+        print("Automatic mode:", "STRICT" if strict else "AVAILABLE")
+    pending = integrate(ROOT, bundle, strict=strict, target=target)
+    if command == "integration-check" and (strict or args.auto):
+        print("PENDING TEAM COMPONENTS" if pending else "FULL INTEGRATION PASSED")
     if command == "demo":
         print("Pipeline: scrubbed text -> training-only TF-IDF -> shared MLP -> eight heads.")
         print("MLflow and Optuna records are from the neural track.")

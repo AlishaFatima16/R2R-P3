@@ -2,6 +2,7 @@
 
 import math
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ import pandas as pd
 from cvss_neural import METRICS
 from cvss_neural.data import sha256_file
 
+from . import member_c
 from .contracts import DATA, read_json, require, validate_predictions
 
 BASELINES = ("majority", "logreg")
@@ -19,6 +21,41 @@ NEURAL = Path("artifacts/predictions_mlp_test.parquet")
 # The two provisional entry points are deliberately explicit. Never execute a discovered script.
 ENTRY = {"baseline": "cvss_baselines", "evaluate": "cvss_evaluation"}
 SAVED = {"baseline": "baselines", "evaluate": "evaluation"}
+
+
+def automatic_plan(root: Path, previous: str = ""):
+    """Choose strict integration as soon as both source adapters arrive, in either order."""
+    adapters = {key: f"src/{module}/__main__.py" for key, module in ENTRY.items()}
+    native = "evaluation/evaluate.py"
+    if (root / "evaluation").is_dir():
+        adapters["evaluate"] = native
+    present = {key for key, name in adapters.items() if (root / name).is_file()}
+    if previous and previous != "0" * 40:
+        require(re.fullmatch(r"[0-9a-f]{40}", previous), "Invalid comparison commit")
+        tracked = subprocess.run(
+            [
+                "git",
+                "ls-tree",
+                "-r",
+                "--name-only",
+                previous,
+                "--",
+                *sorted({native, *adapters.values()}),
+            ],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=30,
+        ).stdout.splitlines()
+        removed = [name for key, name in adapters.items() if key not in present and name in tracked]
+        if native in tracked and not (root / native).is_file():
+            removed.append(native)
+        require(not removed, f"Previously delivered adapter removed: {removed}")
+    if present == set(adapters):
+        return True, None
+    # Validate B's generated outputs even if C has not delivered yet.
+    return False, "baseline" if "baseline" in present else None
 
 
 def unit(value, name):
@@ -166,6 +203,13 @@ def integrate(root: Path, bundle, *, strict=False, target=None):
     ready = {}
     paths = {}
     for action, module in ENTRY.items():
+        if action == "evaluate" and (root / "evaluation").exists():
+            seeds = member_c.reference(root, bundle)
+            if "baseline" in ready:
+                member_c.compare_team(root, bundle, seeds, paths, ready["baseline"])
+            else:
+                print("Member C: team comparison awaits Member B predictions")
+            continue
         letter = author[action]
         code = root / "src" / module
         folder = root / "outputs" / SAVED[action]

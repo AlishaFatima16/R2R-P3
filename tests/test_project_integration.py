@@ -218,3 +218,141 @@ def test_missing_output_from_present_cli(team, monkeypatch):
     with pytest.raises(ValueError, match="no result"):
         integration.integrate(root, bundle, strict=True)
     assert not (root / "outputs/baselines").exists()
+
+
+@pytest.mark.parametrize("first", ["baseline", "evaluate"])
+def test_automatic_integration_either_merge_order(team, monkeypatch, capsys, first):
+    """Neither member, either member, then both. Verify actual CLI selection and reuse."""
+    from r2r_project import cli
+
+    root, bundle = team
+    monkeypatch.delenv("R2R_BASE_SHA", raising=False)
+    monkeypatch.setattr(cli, "ROOT", root)
+    monkeypatch.setattr(cli, "validate", lambda: bundle)
+    monkeypatch.setattr(cli, "describe", lambda b: None)
+    called = []
+    mains = {}
+    for action, name in integration.ENTRY.items():
+        package = root / "src" / name
+        package.rename(root / name)
+        mains[action] = root / name
+
+    def deliver(action):
+        package = mains[action]
+        package.rename(root / "src" / package.name)
+
+    def generate(root, action, arguments):
+        if "--help" in arguments:
+            return
+        called.append(action)
+        out = arguments[arguments.index("--output-dir") + 1]
+        if action == "baseline":
+            fake_baselines(out, bundle)
+        else:
+            assert all(
+                arguments[arguments.index("--" + m) + 1].is_file()
+                for m in ("mlp", "majority", "logreg")
+            )
+            fake_comparison(
+                out, bundle, json.loads((root / "outputs/baselines/baseline.json").read_bytes())
+            )
+
+    monkeypatch.setattr(integration, "invoke", generate)
+    (root / integration.NEURAL).parent.mkdir(parents=True)
+    (root / integration.NEURAL).write_bytes(b"synthetic")
+    command = ["integration-check", "--auto"]
+    assert cli.main(command) == 0
+    assert "PENDING TEAM COMPONENTS" in capsys.readouterr().out
+    deliver(first)
+    assert cli.main(command) == 0
+    assert "PENDING TEAM COMPONENTS" in capsys.readouterr().out
+    assert called == (["baseline"] if first == "baseline" else [])
+    deliver("evaluate" if first == "baseline" else "baseline")
+    for _ in range(2):
+        assert cli.main(command) == 0
+        log = capsys.readouterr().out
+        assert "Automatic mode: STRICT" in log and "FULL INTEGRATION PASSED" in log
+    assert called == ["baseline", "evaluate"]
+    (root / "outputs/evaluation/errors.md").write_text("")
+    assert cli.main(command) == 1
+    assert "FULL INTEGRATION PASSED" not in capsys.readouterr().out
+
+
+def test_automatic_integration_fails_if_owner_removed(team):
+    import shutil
+    import subprocess
+
+    root, _ = team
+
+    def git(*args):
+        return subprocess.run(
+            ["git", *args], cwd=root, capture_output=True, check=True, text=True
+        ).stdout.strip()
+
+    git("init", "--quiet")
+    git("add", "src")
+    git(
+        "-c",
+        "user.name=CI",
+        "-c",
+        "user.email=ci@example.invalid",
+        "-c",
+        "commit.gpgSign=false",
+        "commit",
+        "--quiet",
+        "-m",
+        "synthetic fixture",
+    )
+    before = git("rev-parse", "HEAD")
+    assert integration.automatic_plan(root, before) == (True, None)
+    shutil.rmtree(root / "src" / integration.ENTRY["baseline"])
+    with pytest.raises(ValueError, match="adapter removed"):
+        integration.automatic_plan(root, before)
+
+
+def test_automatic_mode_rejects_invalid_comparison_ref(tmp_path):
+    with pytest.raises(ValueError, match="Invalid comparison commit"):
+        integration.automatic_plan(tmp_path, "--help")
+
+
+def test_native_evaluator_readiness(tmp_path):
+    path = tmp_path / "evaluation/evaluate.py"
+    path.parent.mkdir()
+    path.touch()
+    assert integration.automatic_plan(tmp_path) == (False, None)
+    cli = tmp_path / "src/cvss_baselines/__main__.py"
+    cli.parent.mkdir(parents=True)
+    cli.touch()
+    assert integration.automatic_plan(tmp_path) == (True, None)
+    with pytest.raises(ValueError, match="Incomplete Member C"):
+        integration.member_c.reference(tmp_path, None)
+
+
+def test_published_evaluator_on_isolated_inputs(tmp_path, capsys):
+    from cvss_neural.config import ROOT
+
+    if not (ROOT / "evaluation").is_dir():
+        pytest.skip("The published evaluator is available on main after PR #1")
+    df = pd.DataFrame(
+        {
+            "group_id": ["sample1", "sample2"],
+            "split": ["test", "test"],
+            "text": ["Synthetic one", "Synthetic two"],
+            **{m: ["X", "Y"] for m in METRICS},
+        }
+    )
+    predictions = df.rename(columns={m: m + "_pred" for m in METRICS})
+    paths = {key: tmp_path / (key + ".parquet") for key in integration.BASELINES}
+    for path in paths.values():
+        predictions.to_parquet(path, index=False)
+    perfect = {"mean_macro_f1": 1.0, "exact_vector_match": 1.0}
+    bundle = SimpleNamespace(
+        frame=df, predictions=predictions, results={"model": {"test": perfect}}
+    )
+    seeds = pd.Series({"sample2": "fixture"})
+    baseline = {"models": {key: dict(perfect) for key in paths}}
+    integration.member_c.compare_team(ROOT, bundle, seeds, paths, baseline)
+    assert "r2r, 1 groups" in capsys.readouterr().out
+    baseline["models"]["logreg"]["mean_macro_f1"] = 0.0
+    with pytest.raises(ValueError, match="disagrees"):
+        integration.member_c.compare_team(ROOT, bundle, seeds, paths, baseline)
