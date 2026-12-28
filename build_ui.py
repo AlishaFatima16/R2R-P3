@@ -3,6 +3,9 @@
 Needs a locally trained model:  python -m cvss_neural final
 Then:                           python web/build_ui.py
 The first-layer weights are stored as 8-bit integers to keep the page small.
+
+For a change to web/template.html only (no retraining), re-render the page from the data
+already embedded in web/index.html:  python web/build_ui.py --reuse
 """
 
 from __future__ import annotations
@@ -10,12 +13,11 @@ from __future__ import annotations
 import base64
 import json
 import re
+import sys
 from pathlib import Path
 
-import joblib
 import numpy as np
 import pandas as pd
-import torch
 
 from cvss_baselines.ranges import true_scores
 from cvss_neural import METRICS
@@ -37,6 +39,9 @@ def model_dir() -> Path:
 
 
 def export_model() -> dict:
+    import joblib  # heavy imports only when a model is really exported
+    import torch
+
     folder = model_dir()
     meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
     vec = joblib.load(folder / "vectorizer.joblib")
@@ -94,12 +99,37 @@ def queue() -> list[dict]:
     return items
 
 
+def embedded_payload() -> dict:
+    """The data already inside web/index.html, for rebuilding after a template-only change."""
+    page = (WEB / "index.html").read_text(encoding="utf-8")
+    found = re.search(r"^const D = (.*);$", page, re.MULTILINE)
+    if not found:
+        raise SystemExit("web/index.html has no embedded data to reuse")
+    return json.loads(found.group(1))
+
+
+def font_uri(name: str) -> str:
+    """A self-hosted font (web/fonts, SIL OFL) as a data URI, so the page stays one file."""
+    return "data:font/woff2;base64," + b64(np.frombuffer((WEB / "fonts" / name).read_bytes(), "u1"))
+
+
+def render(payload: dict) -> str:
+    """Fill web/template.html with the fonts and the data payload."""
+    text = json.dumps(payload, separators=(",", ":")).replace("</", "<\\/")
+    page = (WEB / "template.html").read_text(encoding="utf-8")
+    # Fonts first: the data payload is advisory text and must never be searched for placeholders.
+    page = page.replace("__FONT_SANS__", font_uri("geist.woff2"))
+    return page.replace("__FONT_MONO__", font_uri("geist-mono.woff2")).replace("__DATA__", text)
+
+
 def main() -> None:
     patterns = lambda items: [[p.pattern, "gi" if p.flags & re.IGNORECASE else "g"] for p in items]
-    payload = {"model": export_model(), "results": results(), "queue": queue(),
-               "secrets": patterns(SECRETS), "scrub": patterns(PATTERNS)}
-    text = json.dumps(payload, separators=(",", ":")).replace("</", "<\\/")
-    page = (WEB / "template.html").read_text(encoding="utf-8").replace("__DATA__", text)
+    if "--reuse" in sys.argv[1:]:
+        payload = embedded_payload()
+    else:
+        payload = {"model": export_model(), "results": results(), "queue": queue(),
+                   "secrets": patterns(SECRETS), "scrub": patterns(PATTERNS)}
+    page = render(payload)
     (WEB / "index.html").write_text(page, encoding="utf-8", newline="\n")
     print(f"web/index.html: {len(page) / 1e6:.1f} MB")
 
