@@ -1,0 +1,12 @@
+# Tested direct dependencies for Python 3.12.
+joblib==1.6.0
+matplotlib==3.11.2
+mlflow==3.19.0
+numpy==2.5.5
+optuna==5.1.0
+pandas==3.1.2
+pyarrow==26.0.1
+pytest==9.2.0
+scikit-learn==1.10.0
+scipy==1.18.1
+torch==2.16.0
