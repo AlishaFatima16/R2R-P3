@@ -95,7 +95,7 @@ The public GitHub release list was empty when this handoff was checked.
 | Owner | Scope | At integration review |
 |---|---|---|
 | Alisha | OSV snapshot, grouping, scrubbing, splits, neural training, Optuna, independent majority reference and MLflow | Frozen handoff verified |
-| Member B | Majority and TF-IDF logistic regression, CVSS 3.1 scores and ranges | Pending |
+| MuhammadSubhan404x · Member B | Majority and TF-IDF logistic regression, CVSS 3.1 scores and ranges | [Baselines and scoring](docs/BASELINES.md) delivered |
 | Member C | Model comparison, class-wise reports, qualitative errors and R2R seed cohort | [Reference evaluation](evaluation/README.md) merged in PR #1 |
 | Muhammad Talha Tahir · Member D | Repository entry points, CI, replay, provenance, model card, demo and handoff validation | Implemented |
 

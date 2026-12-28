@@ -1,3 +1,4 @@
 # Checksummed files: git must not rewrite their bytes (line endings).
 data/processed/** -text
 artifacts/*.parquet binary
+outputs/baselines/** -text
