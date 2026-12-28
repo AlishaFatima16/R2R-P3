@@ -2,3 +2,4 @@
 data/processed/** -text
 artifacts/*.parquet binary
 outputs/baselines/** -text
+app/model.js -text

@@ -30,6 +30,14 @@ The default demo reads the checked-in Parquet files and saved neural metrics, di
 eight-metric prediction, and reports whether MLflow and the team handoffs are available.
 It uses the same checks as CI and leaves tracked inputs and reports intact.
 
+## Web page
+
+Open `app/index.html` in a browser (it also works offline), or use the hosted copy once GitHub Pages is
+on: https://alishafatima16.github.io/R2R-P3/app/. Paste an advisory to see the eight metrics from the
+PyTorch network and the logistic regression, the CVSS 3.1 score, and the words behind each answer. Both
+models run in the browser; `tests/test_web_demo.py` checks them against the saved Python predictions.
+After retraining, run `python -m cvss_neural final` and then `python app/export_model.py`.
+
 ## Targets
 
 Run `python -m r2r_project <target> [flags]` after installation, or use `make <target>`.

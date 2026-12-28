@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CVSS metrics from advisory text</title>
+<meta name="description" content="Paste a security advisory and see its eight CVSS metrics predicted by a PyTorch network in your browser.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect y='4' width='16' height='8' fill='%23ffd84d'/></svg>">
+<style>
+:root {
+  --ink: #17324d; --soft: #54697d; --page: #eef3f6; --paper: #ffffff; --line: #cbd7e0;
+  --marker: 255, 216, 77; --focus: #0b63ce;
+  --label: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", sans-serif;
+  --text: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 var(--text); }
+main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 56px; }
+h1 { font: 600 clamp(28px, 4vw, 40px)/1.1 var(--label); margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 20px/1.25 var(--label); margin: 0 0 8px; }
+.intro { max-width: 68ch; margin: 0 0 24px; color: var(--soft); }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.bar label { font: 600 18px/1.2 var(--label); margin-right: auto; }
+.bar select, .bar button { font: 14px/1.2 var(--text); color: var(--ink); background: var(--paper);
+  border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; min-height: 38px; max-width: 100%; }
+
+/* The marks sit in a copy of the text exactly behind the transparent text box. */
+.sheet { position: relative; height: 520px; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; }
+.sheet textarea, .sheet .marks { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 18px 20px;
+  border: 0; font: 16px/1.65 var(--text); letter-spacing: 0; white-space: pre-wrap; overflow-wrap: break-word;
+  overflow-y: scroll; scrollbar-gutter: stable; }
+.sheet textarea { background: transparent; color: var(--ink); resize: none; border-radius: 4px; }
+.sheet .marks { color: transparent; pointer-events: none; }
+.sheet mark { color: transparent; border-radius: 2px; }
+.hint { min-height: 3.1em; margin: 10px 0 0; font-size: 14px; color: var(--soft); }
+.hint b { color: var(--ink); font-weight: 600; background: rgb(var(--marker)); padding: 1px 4px; }
+
+.score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0; min-height: 60px; }
+.score strong { font: 600 56px/1 var(--label); font-variant-numeric: tabular-nums; }
+.score span { font: 600 22px/1.2 var(--label); }
+.vector { margin: 4px 0 16px; color: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 600; }
+thead th { font: 13px/1.3 var(--text); color: var(--soft); padding: 0 8px 6px; vertical-align: bottom; }
+tbody tr { border-top: 1px solid var(--line); cursor: pointer; }
+tbody tr:hover { background: rgba(255, 255, 255, .7); }
+tbody tr.on { background: rgba(var(--marker), .45); }
+td, tbody th { padding: 0 8px; height: 46px; font-size: 15px; line-height: 1.25; }
+tbody th button { background: none; border: 0; padding: 10px 0; text-align: left; font-weight: 600; }
+td.sure { font-variant-numeric: tabular-nums; }
+td.other { color: var(--soft); }
+td.other.differs { color: var(--ink); }
+td small { display: none; }
+.published { display: none; }
+.has-answer .published { display: table-cell; }
+
+.about { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; margin-top: 48px; padding-top: 28px; border-top: 1px solid var(--line); }
+.about p { margin: 0 0 12px; max-width: 65ch; }
+.about td, .about th { height: 38px; }
+.about tbody tr { cursor: default; background: none; }
+.about td { font-variant-numeric: tabular-nums; }
+a { color: var(--focus); }
+@media (max-width: 860px) {
+  main { padding: 24px 16px 40px; }
+  .work, .about { grid-template-columns: minmax(0, 1fr); }
+  .sheet { height: 320px; }
+  .bar label { width: 100%; }
+  .bar select { flex: 1; min-width: 0; }
+  td, th, thead th { padding-left: 5px; padding-right: 5px; }
+  td, tbody th { font-size: 14px; }
+  /* Too narrow for five columns: the confidence moves under the answer. */
+  .sure { display: none; }
+  td small { display: block; font-size: 13px; color: var(--soft); }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Predict CVSS metrics from an advisory</h1>
+  <p class="intro">New security advisories often arrive without a severity score. This page reads the text and predicts
+    the eight CVSS metrics behind the score. The models run in your browser, so the text is not sent anywhere.</p>
+
+  <div class="work">
+    <section aria-label="Advisory">
+      <div class="bar">
+        <label for="text">Advisory text</label>
+        <select id="examples" aria-label="Load a test advisory"><option value="">Load a test advisory</option></select>
+        <button id="clear" type="button">Clear</button>
+      </div>
+      <div class="sheet">
+        <div class="marks" id="marks" aria-hidden="true"></div>
+        <textarea id="text" spellcheck="false" placeholder="Paste a security advisory here, or load one from the list."></textarea>
+      </div>
+      <p class="hint" id="hint"></p>
+    </section>
+
+    <section aria-label="Prediction">
+      <p class="score" id="score" aria-live="polite"></p>
+      <p class="vector" id="vector"></p>
+      <table id="table">
+        <thead><tr><th scope="col">Metric</th><th scope="col">PyTorch network</th><th scope="col" class="sure">Confidence</th>
+          <th scope="col">Logistic regression</th><th scope="col" class="published">Published</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <div class="about">
+    <section>
+      <h2>How good is it?</h2>
+      <table>
+        <thead><tr><th scope="col">924 newest advisories, never used in training</th><th scope="col">Mean macro-F1</th><th scope="col">All eight right</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">PyTorch network</th><td>0.619</td><td>17.4%</td></tr>
+          <tr><th scope="row">Logistic regression</th><td>0.624</td><td>15.4%</td></tr>
+          <tr><th scope="row">Always the most common answer</th><td>0.310</td><td>0.1%</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section>
+      <h2>What to keep in mind</h2>
+      <p>Most predictions get at least one metric wrong, so use the score to decide what to read first, not as an official rating.
+        Confidence is the network's own estimate and can be too high.</p>
+      <p>Local and physical attacks were too rare to separate, so they share one label and the score becomes a range.</p>
+      <p><a href="https://github.com/AlishaFatima16/R2R-P3">Code, data and full results on GitHub</a></p>
+    </section>
+  </div>
+</main>
+
+<script src="predict.js"></script>
+<script>
+const NAMES = {
+  AV: ["Attack vector", { N: "Network", A: "Adjacent network", "L+P": "Local or physical", L: "Local", P: "Physical" }],
+  AC: ["Attack complexity", { L: "Low", H: "High" }],
+  PR: ["Privileges required", { N: "None", L: "Low", H: "High" }],
+  UI: ["User interaction", { N: "None", R: "Required" }],
+  S: ["Scope", { U: "Unchanged", C: "Changed" }],
+  C: ["Confidentiality impact", { H: "High", L: "Low", N: "None" }],
+  I: ["Integrity impact", { H: "High", L: "Low", N: "None" }],
+  A: ["Availability impact", { H: "High", L: "Low", N: "None" }],
+};
+const $ = (id) => document.getElementById(id);
+const say = (m, label) => NAMES[m][1][label];
+let selected = "AV", example = null, result = null, timer;
+
+const severity = (s) => s === 0 ? "None" : s < 4 ? "Low" : s < 7 ? "Medium" : s < 9 ? "High" : "Critical";
+
+function cell(text, name) {
+  const td = document.createElement("td");
+  td.textContent = text;
+  if (name) td.className = name;
+  return td;
+}
+
+function showRows() {
+  $("rows").replaceChildren(...Cvss.METRICS.map((m) => {
+    const tr = document.createElement("tr"), th = document.createElement("th"), button = document.createElement("button");
+    const net = result && result.mlp && result.mlp[m], reg = result && result.logreg && result.logreg[m];
+    th.scope = "row";
+    button.type = "button";
+    button.textContent = NAMES[m][0];
+    button.dataset.metric = m;
+    button.setAttribute("aria-pressed", String(m === selected));
+    th.append(button);
+    tr.className = m === selected ? "on" : "";
+    tr.onclick = () => {
+      const typed = document.activeElement && document.activeElement.dataset.metric;
+      selected = m;
+      show();
+      if (typed) document.querySelector(`[data-metric="${m}"]`).focus();
+    };
+    const answer = cell(net ? say(m, net.label) : "");
+    if (net) answer.append(Object.assign(document.createElement("small"), { textContent: Math.round(net.confidence * 100) + "%" }));
+    tr.append(th, answer, cell(net ? Math.round(net.confidence * 100) + "%" : "", "sure"),
+      cell(reg ? (net && reg.label === net.label ? "Same" : say(m, reg.label)) : "",
+        "other" + (reg && net && reg.label !== net.label ? " differs" : "")),
+      cell(example ? say(m, example.published[m]) : "", "published"));
+    return tr;
+  }));
+  $("table").classList.toggle("has-answer", Boolean(example));
+}
+
+function showScore() {
+  if (!result || !result.mlp) {
+    $("score").textContent = "";
+    $("vector").textContent = $("text").value.trim() ? "None of these words appeared in the training advisories. Paste a longer description." : "The score appears here once there is text to read.";
+    return;
+  }
+  const labels = Object.fromEntries(Cvss.METRICS.map((m) => [m, result.mlp[m].label]));
+  const [low, high] = Cvss.scoreRange(labels), number = document.createElement("strong"), word = document.createElement("span");
+  number.textContent = low === high ? low.toFixed(1) : `${low.toFixed(1)} to ${high.toFixed(1)}`;
+  word.textContent = severity(low) === severity(high) ? severity(high) : `${severity(low)} to ${severity(high).toLowerCase()}`;
+  $("score").replaceChildren(number, word);
+  let line = Cvss.METRICS.map((m) => `${m}:${labels[m].replace("+", " or ")}`).join("/");
+  if (example) line += `. Published score: ${Cvss.baseScore(example.published).toFixed(1)}`;
+  $("vector").textContent = line;
+}
+
+function showMarks() {
+  const text = $("text").value, box = $("marks"), hint = $("hint");
+  box.replaceChildren();
+  hint.textContent = "";
+  if (!result || !result.mlp) return;
+  const words = Cvss.explain(text, selected), top = Math.max(...words.map((w) => w.weight));
+  let at = 0;
+  for (const w of words) {
+    if (w.weight <= 0.12 * top) continue;
+    const mark = document.createElement("mark");
+    mark.textContent = text.slice(w.start, w.end);
+    mark.style.background = `rgba(var(--marker), ${(0.25 + 0.75 * w.weight / top).toFixed(2)})`;
+    box.append(text.slice(at, w.start), mark);
+    at = w.end;
+  }
+  box.append(text.slice(at) + "\n");
+  box.scrollTop = $("text").scrollTop;
+  const word = document.createElement("b");
+  word.textContent = "Highlighted words";
+  hint.append(word, ` pushed the network towards “${say(selected, result.mlp[selected].label)}” for ${NAMES[selected][0].toLowerCase()}. ` +
+    "Stronger colour means a stronger push. Choose another metric to see its words.");
+}
+
+function show() { showRows(); showScore(); showMarks(); }
+function read() { result = Cvss.predict($("text").value); show(); }
+
+$("text").addEventListener("input", () => {
+  example = null;
+  $("examples").value = "";
+  $("marks").replaceChildren();
+  clearTimeout(timer);
+  timer = setTimeout(read, 200);
+});
+$("text").addEventListener("scroll", () => { $("marks").scrollTop = $("text").scrollTop; });
+$("clear").addEventListener("click", () => { $("text").value = ""; example = null; $("examples").value = ""; read(); $("text").focus(); });
+$("examples").addEventListener("change", (event) => {
+  const chosen = globalThis.CVSS_MODEL.examples[event.target.value];
+  if (!chosen) return;
+  example = chosen;
+  $("text").value = chosen.text;
+  $("text").scrollTop = 0;
+  read();
+});
+
+// The page shows at once; the 6.6 MB of model weights follow.
+$("vector").textContent = "Loading the models (6.6 MB)…";
+showRows();
+const weights = document.createElement("script");
+weights.src = "model.js";
+weights.onerror = () => { $("vector").textContent = "The models could not be loaded. Check the connection and reload the page."; };
+weights.onload = () => {
+  globalThis.CVSS_MODEL.examples.forEach((e, i) => {
+    $("examples").add(new Option(e.text.slice(0, 64).replace(/\s+\S*$/, "") + "…", i));
+  });
+  if (!$("text").value) { $("examples").value = "0"; $("examples").dispatchEvent(new Event("change")); } else read();
+};
+document.body.append(weights);
+</script>
+</body>
+</html>
