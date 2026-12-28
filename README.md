@@ -8,6 +8,17 @@ The task supports advisory triage and human review.
 [Neural track technical guide](docs/NEURAL_TRACK.md) · [Model card](MODEL_CARD.md) ·
 [Data provenance](docs/DATA_PROVENANCE.md)
 
+**Live dashboard:** https://alishafatima16.github.io/R2R-P3/
+
+| Test result on 924 unseen advisories | Mean macro-F1 | All eight metrics right |
+|---|---:|---:|
+| PyTorch neural network | 0.619 | 17.4% |
+| Logistic regression | 0.624 | 15.4% |
+| Always guess the common answer | 0.310 | 0.1% |
+
+The two models are close: logistic regression is slightly higher on macro-F1, and the network gets all
+eight metrics right more often. A person should confirm every prediction.
+
 ## Run from a clean clone
 
 PowerShell with Python 3.11 or later. Use `source .venv/bin/activate` on Linux.
@@ -168,7 +179,8 @@ a numeric CVSS score or prioritising remediation.
 
 ## Web dashboard
 
-`web/index.html` is a triage queue: it ranks advisories by estimated severity, imports OSV JSON
+Live at https://alishafatima16.github.io/R2R-P3/. Its screens are **Queue**, **Assess new** and
+**How it works**. `web/index.html` is a triage queue: it ranks advisories by estimated severity, imports OSV JSON
 records (invalid ones are skipped and counted) and exports CSV. It is a self-contained page: open it by double-click, or host the `web` folder on any
 static host. The trained network runs in the browser, so typed text is not sent anywhere.
 To rebuild it after retraining:
