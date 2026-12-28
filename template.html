@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R2R · CVSS predictor</title>
+<style>
+:root{--bg:#f7f8fa;--card:#fff;--line:#e5e7ec;--soft:#f1f3f6;--text:#111827;--mute:#5b6472;--faint:#8b93a1;--brand:#1f54d6;--brand-soft:#ebf0fd;--risk:#c2410c;--risk-soft:#fdf0e8;--ok:#18794e;--ok-soft:#e8f5ee}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}button,select,summary{cursor:pointer}a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.side{position:fixed;inset:0 auto 0 0;width:208px;background:var(--card);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:2px}
+.brand{font-weight:700;font-size:16px;padding:0 10px 22px;display:flex;gap:9px;align-items:center}
+.brand i{width:10px;height:10px;background:var(--brand);border-radius:2px;transform:rotate(45deg)}
+.side a{padding:8px 10px;border-radius:6px;color:var(--mute);font-weight:500}
+.side a:hover{background:var(--soft);color:var(--text)}.side a.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.side small{margin-top:auto;padding:12px 10px 0;border-top:1px solid var(--line);color:var(--faint)}
+main{margin-left:208px;padding:24px 32px 48px;max-width:1360px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+h1{font-size:21px;font-weight:650;letter-spacing:-.02em}h2{font-size:14px;font-weight:650}
+.sub{color:var(--mute)}.faint{color:var(--faint);font-size:12.5px}.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:13px}
+.btn{display:inline-block;border:1px solid var(--line);background:var(--card);border-radius:7px;padding:7px 14px;font-weight:600;cursor:pointer}
+.btn:hover{border-color:var(--faint)}.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;min-width:0}
+.card>.t{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px 0}.card>.t a{color:var(--brand);font-weight:600;font-size:13px}
+.card>.b{padding:14px 18px 18px}
+.gap{margin-bottom:16px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.flow{display:grid;grid-template-columns:1fr 28px 1fr 28px 1fr 28px 1fr;align-items:stretch}
+.node{border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.node small{display:block;color:var(--faint);font-weight:600;font-size:12px;margin-bottom:8px}
+.node strong{display:block;font-size:22px;font-weight:650;letter-spacing:-.02em;line-height:1.25}
+.node span{color:var(--mute);font-size:12.5px}
+.arrow{align-self:center;justify-self:center;color:var(--faint);font-size:18px}
+.node.risk{background:var(--risk-soft);border-color:transparent}.node.risk strong{color:var(--risk)}
+.node.ok{background:var(--ok-soft);border-color:transparent}.node.ok strong{color:var(--ok)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
+.stats div{padding:14px 18px}.stats div+div{border-left:1px solid var(--line)}
+.stats b{font-size:22px;font-weight:650;margin-right:10px}.stats span{color:var(--mute)}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-weight:600;font-size:12px;color:var(--faint);padding:8px 18px;border-bottom:1px solid var(--line)}
+td{padding:9px 18px;border-bottom:1px solid var(--line);white-space:nowrap}tbody tr:last-child td{border-bottom:0}
+.num{text-align:right}tbody tr:hover{background:var(--bg)}
+.meter{display:inline-block;width:90px;height:6px;border-radius:3px;background:var(--soft);vertical-align:middle;margin-right:10px;overflow:hidden}
+.meter i{display:block;height:6px;background:var(--brand)}
+.tag{display:inline-block;padding:2px 9px;border-radius:5px;font-size:12px;font-weight:600;background:var(--soft);color:var(--mute)}
+.tag.risk{background:var(--risk-soft);color:var(--risk)}
+svg{display:block;width:100%;height:auto}svg text{font-size:12px;fill:var(--faint)}svg text.v{fill:var(--text);font-weight:600}
+select,input{border:1px solid var(--line);border-radius:7px;background:var(--card);padding:7px 10px}
+.stage{display:grid;grid-template-columns:34px minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:center;padding:16px 20px}
+.stage+.stage{border-top:1px solid var(--line)}
+.stage .n{width:30px;height:30px;border-radius:50%;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;font-weight:700}
+.stage h2 code{font:600 12px ui-monospace,Consolas,monospace;color:var(--faint);margin-left:8px}.stage p{color:var(--mute)}
+.ex{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-width:0;overflow-wrap:anywhere}
+textarea{width:100%;min-height:230px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:12px;font:inherit;color:inherit;background:var(--card)}
+.studio{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.chips .btn{font-weight:500;font-size:13px;padding:5px 10px}
+.score{font-size:48px;font-weight:650;letter-spacing:-.04em;line-height:1.1;margin-right:12px}
+.ans{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 120px;gap:12px;align-items:center;padding:10px 18px;border-top:1px solid var(--line)}
+.ans strong{display:block;font-size:15px}.ans small{display:block;color:var(--faint);font-size:12px}.ans .meter{width:64px}
+.miss{color:var(--risk)}.hit{color:var(--ok)}
+.word{display:inline-block;background:var(--soft);border-radius:5px;padding:1px 7px;margin:2px 4px 2px 0;font-size:12px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.kpis .card{padding:16px 18px}.kpis b{display:block;font-size:30px;font-weight:650;letter-spacing:-.03em}.kpis strong{font-weight:600}.kpis span{display:block;color:var(--faint);font-size:12.5px}
+.key{display:flex;gap:16px;flex-wrap:wrap;color:var(--mute);font-size:12.5px}.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.group{display:grid;grid-template-columns:190px 1fr;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.line{display:grid;grid-template-columns:1fr 46px;gap:10px;align-items:center}.line .meter{width:100%;height:5px;margin:0}
+.line b{font-size:12px;font-weight:600}
+.scroll{overflow-x:auto}
+@media(max-width:1100px){.two,.studio{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:820px){
+ .side{position:static;width:auto;flex-direction:row;flex-wrap:wrap}.brand{width:100%;padding-bottom:10px}.side small{display:none}main{margin:0;padding:16px 12px 40px}
+ .flow{grid-template-columns:1fr}.arrow{transform:rotate(90deg);padding:2px}.stats,.kpis{grid-template-columns:1fr}.stats div+div{border-left:0}
+ .stage{grid-template-columns:34px minmax(0,1fr)}.stage .ex{grid-column:2}.ans{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ans>div:last-child{grid-column:1/-1}
+ .group{grid-template-columns:1fr}td,th{padding-left:10px;padding-right:10px}}
+</style>
+</head>
+<body>
+<nav class="side"><div class="brand"><i></i>R2R Severity</div>
+  <a href="#overview">Overview</a><a href="#analyse">Analyse</a><a href="#pipeline">Pipeline</a><a href="#performance">Performance</a>
+  <small>Runs in your browser. Text is not sent anywhere.</small></nav>
+<main id="view"></main>
+<script>
+const D = __DATA__;
+const M = D.model, R = D.results, H = M.hidden;
+const METRICS = ["AV","AC","PR","UI","S","C","I","A"];
+const INFO = {
+  AV:["Attack vector","Where can the attack come from?",{N:"Over the network",A:"Nearby network",L:"Local",P:"Physical","L+P":"Local or physical"}],
+  AC:["Attack complexity","How hard is the attack?",{L:"Easy",H:"Hard"}],
+  PR:["Privileges required","Does the attacker need an account?",{N:"No account",L:"Basic account",H:"Admin account"}],
+  UI:["User interaction","Must a victim do something?",{N:"No",R:"Yes"}],
+  S:["Scope","Can it affect other systems?",{U:"No",C:"Yes"}],
+  C:["Confidentiality","Can data be read?",{N:"No",L:"Some data",H:"Serious leak"}],
+  I:["Integrity","Can data be changed?",{N:"No",L:"Some changes",H:"Serious changes"}],
+  A:["Availability","Can the service be stopped?",{N:"No",L:"Partly",H:"Fully"}]};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---- the model: same steps as Python (scrub, TF-IDF, one hidden layer, eight heads) ---- */
+const bytes = s => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a.buffer; };
+const VOCAB = M.vocab.split("\n"), INDEX = new Map(VOCAB.map((w,i) => [w,i]));
+const IDF = new Float32Array(bytes(M.idf)), SCALE = new Float32Array(bytes(M.scale)), W = new Int8Array(bytes(M.weights));
+const SECRETS = D.secrets.map(p => new RegExp(p[0], p[1])), SCRUB = D.scrub.map(p => new RegExp(p[0], p[1]));
+function clean(text){
+  for (const p of SECRETS) text = text.replace(p, " ");
+  for (const p of SCRUB) text = text.replace(p, " ");
+  return text.replace(/\s+/g, " ").trim().slice(0, 4000);
+}
+function tfidf(text){
+  const tokens = text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").match(/[\p{L}\p{N}_]{2,}/gu) || [];
+  const counts = new Map();
+  const add = term => { const i = INDEX.get(term); if (i !== undefined) counts.set(i, (counts.get(i) || 0) + 1); };
+  tokens.forEach((t,n) => { add(t); if (n + 1 < tokens.length) add(t + " " + tokens[n+1]); });
+  const x = [...counts].sort((a,b) => a[0]-b[0]).map(([i,c]) => [i, (1 + Math.log(c)) * IDF[i]]);
+  const norm = Math.hypot(...x.map(v => v[1])) || 1;
+  return {x: x.map(([i,v]) => [i, v/norm]), tokens: tokens.length};
+}
+function predict(raw){
+  const text = clean(raw), {x, tokens} = tfidf(text);
+  const sum = Float64Array.from(M.bias);
+  for (const [i,v] of x){ const s = SCALE[i] * v, at = i * H; for (let h = 0; h < H; h++) sum[h] += W[at+h] * s; }
+  const hidden = sum.map(v => Math.max(v, 0));
+  const out = {};
+  for (const m of METRICS){
+    const head = M.heads[m], logits = head.w.map((row,k) => row.reduce((a,w,h) => a + w * hidden[h], head.b[k]));
+    const top = Math.max(...logits), exp = logits.map(v => Math.exp(v - top)), total = exp.reduce((a,b) => a + b);
+    const k = logits.indexOf(top);
+    out[m] = {value: M.classes[m][k], p: exp[k] / total, k};
+  }
+  return {text, x, tokens, hidden, out};
+}
+/* words that pushed one answer up: input value times its effect on that answer */
+function words(res, m, n = 3){
+  const head = M.heads[m], k = res.out[m].k;
+  const effect = Float64Array.from(res.hidden, (v,h) => v > 0 ? head.w[k][h] - head.w.reduce((a,r) => a + r[h], 0) / head.w.length : 0);
+  return res.x.map(([i,v]) => { let s = 0; for (let h = 0; h < H; h++) s += W[i*H+h] * effect[h]; return [VOCAB[i], s * SCALE[i] * v]; })
+    .filter(w => w[1] > 0).sort((a,b) => b[1]-a[1]).slice(0, n).map(w => w[0]);
+}
+
+/* ---- CVSS 3.1 base score, same formula as cvss_baselines/scoring.py ---- */
+function baseScore(v){
+  const imp = {H:.56,L:.22,N:0}, changed = v.S === "C";
+  const av = {N:.85,A:.62,L:.55,P:.2}[v.AV], ac = {L:.77,H:.44}[v.AC], ui = {N:.85,R:.62}[v.UI];
+  const pr = (changed ? {N:.85,L:.68,H:.5} : {N:.85,L:.62,H:.27})[v.PR];
+  const iss = 1 - (1-imp[v.C]) * (1-imp[v.I]) * (1-imp[v.A]);
+  const impact = changed ? 7.52*(iss-.029) - 3.25*(iss-.02)**15 : 6.42*iss;
+  if (impact <= 0) return 0;
+  const t = Math.min((changed ? 1.08 : 1) * (impact + 8.22*av*ac*pr*ui), 10), s = Math.floor(t*1e5 + .5);
+  return s % 10000 === 0 ? s/1e5 : (Math.floor(s/10000) + 1) / 10;
+}
+function scoreRange(out){
+  const v = Object.fromEntries(METRICS.map(m => [m, out[m].value]));
+  const scores = (v.AV === "L+P" ? ["L","P"] : [v.AV]).map(av => baseScore({...v, AV:av}));
+  return [Math.min(...scores), Math.max(...scores)];
+}
+const rangeText = ([a,b]) => a === b ? a.toFixed(1) : `${a.toFixed(1)} – ${b.toFixed(1)}`;
+const severity = s => s >= 9 ? "Critical" : s >= 7 ? "High" : s >= 4 ? "Medium" : s > 0 ? "Low" : "None";
+const sevTag = r => `<span class="tag${r[1] >= 7 ? " risk" : ""}">${severity(r[0]) === severity(r[1]) ? severity(r[0]) : severity(r[0]) + " to " + severity(r[1])}</span>`;
+
+/* ---- pages ---- */
+const card = (title, body) => `<section class="card">${title ? `<div class="t"><h2>${title}</h2></div>` : ""}${body}</section>`;
+const head = (t, sub, action = "") => `<div class="head"><div><h1>${t}</h1><p class="sub">${sub}</p></div>${action}</div>`;
+const meter = (v, color) => `<span class="meter"><i style="width:${v*100}%${color ? ";background:" + color : ""}"></i></span>`;
+const pct = v => Math.round(v * 100) + "%";
+const first = D.examples[0];
+
+function overview(){
+  const res = predict(first.text), range = scoreRange(res.out), mlp = R.models.mlp;
+  const node = (step, value, note, cls = "") => `<div class="node ${cls}"><small>${step}</small><strong>${value}</strong><span>${note}</span></div>`;
+  const arrow = '<div class="arrow">→</div>';
+  return head("How severe is a new vulnerability?", "R2R reads an advisory’s description and estimates the eight CVSS answers that set its severity score", '<a class="btn primary" href="#analyse">Analyse an advisory</a>') +
+    `<div class="gap">${card(`Example: ${esc(first.label.toLowerCase())} advisory (${esc(first.id)})`, `<div class="b"><div class="flow">
+      ${node("1 · Advisory text", res.tokens + " words", "written description")}${arrow}
+      ${node("2 · Text to numbers", "TF-IDF", "weighs the important words")}${arrow}
+      ${node("3 · Neural network", "8 answers", "PyTorch, one shared layer")}${arrow}
+      ${node("4 · Severity", rangeText(range) + " / 10", severity(range[1]) + " (CVSS formula)", range[1] >= 7 ? "risk" : "ok")}</div></div>
+      <div class="stats"><div><b>${R.rows.toLocaleString("en")}</b><span>advisories in the dataset</span></div><div><b>${mlp.f1.toFixed(2)}</b><span>macro-F1 on unseen test data (guessing: ${R.models.majority.f1.toFixed(2)})</span></div><div><b>${pct(mlp.exact)}</b><span>get all eight answers right</span></div></div>`)}</div>
+    <div class="two">${card("The eight questions it answers", `<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Question</th><th>Answer for this example</th></tr></thead><tbody>${METRICS.map(m => `<tr><td style="white-space:normal">${INFO[m][1]}</td><td><b>${INFO[m][2][res.out[m].value]}</b></td></tr>`).join("")}</tbody></table></div>`)}
+    ${card("Why this is useful", `<div class="b"><p>New advisories often arrive before anyone has scored them. A security team then has to read each one to decide what to fix first.</p><p style="margin-top:12px">R2R gives a first estimate in under a second, so the team can sort the queue.</p><h2 style="margin:20px 0 6px">What it does not do</h2><p class="sub">It does not scan code or prove that a package is vulnerable, and it can be wrong. A person should confirm the score.</p></div>`)}</div>`;
+}
+
+let input = first.text, chosen = first;
+function analysePage(){
+  return head("Analyse", "Paste a vulnerability description, or try an advisory the model never saw in training") +
+    `<div class="studio">${card("", `<div class="b"><div class="chips">${D.examples.map((e,i) => `<button class="btn" data-ex="${i}">${esc(e.label)}</button>`).join("")}</div>
+      <label class="sub" for="text">Advisory text (English)</label><textarea id="text">${esc(input)}</textarea>
+      <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn primary" id="run">Predict severity</button><button class="btn" id="clear">Clear</button></div></div>`)}
+      <div id="result" aria-live="polite"></div></div>`;
+}
+function show(){
+  const res = predict(input);
+  if (res.x.length < 5){ $("result").innerHTML = card("Result", '<p class="b miss">Not enough recognised words. Describe the vulnerability in a sentence or two of English.</p>'); return; }
+  const range = scoreRange(res.out), truth = chosen && chosen.text === input ? chosen.truth : null;
+  const right = truth ? METRICS.filter(m => truth[m] === res.out[m].value).length : 0;
+  $("result").innerHTML = card("Result", `<div class="b"><p><span class="score">${rangeText(range)}</span>${sevTag(range)}</p>
+    <p class="sub">${truth ? `Published score: <b>${rangeText(chosen.score)}</b>. The model got <b>${right} of 8</b> answers right.` : "Estimated CVSS 3.1 base score out of 10."}</p></div>` +
+    METRICS.map(m => { const o = res.out[m], w = words(res, m);
+      return `<div class="ans"><div><strong>${INFO[m][2][o.value]}</strong><small>${INFO[m][0]}: ${INFO[m][1]}</small>${truth ? `<small class="${truth[m] === o.value ? "hit" : "miss"}">${truth[m] === o.value ? "✓ matches the published answer" : "✗ published: " + INFO[m][2][truth[m]]}</small>` : ""}</div>
+        <div>${w.map(t => `<span class="word">${esc(t)}</span>`).join("")}</div><div>${meter(o.p)}<b>${pct(o.p)}</b></div></div>`; }).join("") +
+    '<p class="b faint">Grey words pushed that answer up the most. The percentage is the model’s confidence, not a guarantee.</p>');
+}
+
+function pipelinePage(){
+  const res = predict(first.text), range = scoreRange(res.out);
+  const heaviest = [...res.x].sort((a,b) => b[1]-a[1]).slice(0,4);
+  const stage = (n, title, code, text, example) => `<div class="stage"><span class="n">${n}</span><div><h2>${title}<code>${code}</code></h2><p>${text}</p></div><div class="ex">${example}</div></div>`;
+  return head("ML Pipeline", `One real test advisory (${esc(first.id)}) followed through every step`) +
+    card("", stage(1,"Clean the text","scrub","Removes anything that states the answer, such as a written CVSS score or severity word, and any pasted secrets.",`<span class="faint">“${esc(res.text.slice(0,150))}…”</span>`) +
+      stage(2,"Turn words into numbers","TfidfVectorizer",`Rare, telling words get more weight. The ${VOCAB.length.toLocaleString("en")} words and word pairs were learned from training data only.`, heaviest.map(([i,v]) => `<span class="word">${esc(VOCAB[i])} <b>${v.toFixed(2)}</b></span>`).join("")) +
+      stage(3,"Shared layer","Linear → ReLU → Dropout",`${res.x.length} non-zero numbers become ${H} learned features used by all eight questions.`,`<b>${res.hidden.filter(v => v > 0).length} of ${H}</b> features are active`) +
+      stage(4,"Eight output heads","Softmax",`One small layer per CVSS question picks the most likely answer.`, METRICS.map(m => `<span class="word">${m}:${res.out[m].value}</span>`).join("")) +
+      stage(5,"Severity score","CVSS 3.1 formula","The official formula turns the eight answers into a score. It is a fixed rule, not machine learning.",`<b style="font-size:20px">${rangeText(range)}</b> ${sevTag(range)}`));
+}
+
+function performance_(){
+  const {mlp, logreg, majority} = R.models, C = {mlp:"var(--brand)", logreg:"#d97706", majority:"#aab3c2"};
+  const N = {mlp:"Neural network (PyTorch)", logreg:"Logistic regression", majority:"Always guess the common answer"};
+  const names = ["mlp","logreg","majority"];
+  const day = s => new Date(s).toLocaleDateString("en-GB",{month:"short",year:"numeric"});
+  const bar = (n,v) => `<div class="line" title="${N[n]}: ${v.toFixed(3)}">${meter(v, C[n])}<b>${v.toFixed(2)}</b></div>`;
+  return head("Model performance", `Tested on the ${R.splits[2].rows} newest advisories, which the model never saw`) +
+    `<div class="kpis gap">${names.map(n => `<div class="card"><b>${R.models[n].f1.toFixed(3)}</b><strong>${N[n]}</strong><span>Mean macro-F1 · all eight right: ${(R.models[n].exact*100).toFixed(1)}%</span></div>`).join("")}</div>
+    <div class="gap">${card("", `<div class="b"><p><b>Reading this:</b> the neural network and the simpler logistic regression are close. Logistic regression is slightly better on macro-F1 (${logreg.f1.toFixed(3)} against ${mlp.f1.toFixed(3)}); the network gets all eight answers right more often (${pct(mlp.exact)} against ${pct(logreg.exact)}). Both are far better than guessing.</p><p class="faint" style="margin-top:6px">Macro-F1 runs from 0 to 1 and counts rare answers as much as common ones, so it cannot be inflated by always guessing the common one.</p></div>`)}</div>
+    <div class="gap">${card("Macro-F1 for each question", `<div class="b"><p class="key" style="margin-bottom:10px">${names.map(n => `<span><i style="background:${C[n]}"></i>${N[n]}</span>`).join("")}</p>${METRICS.map(m => `<div class="group"><span>${INFO[m][0]}</span><div>${names.map(n => bar(n, R.models[n].per[m])).join("")}</div></div>`).join("")}</div>`)}</div>
+    ${card("Split by publication date, oldest first", `<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Part</th><th class="num">Advisories</th><th>Published</th><th>Used for</th></tr></thead><tbody>${R.splits.map((s,i) => `<tr><td><b>${["Train","Validation","Test"][i]}</b></td><td class="num">${s.rows}</td><td>${day(s.from)} – ${day(s.to)}</td><td style="white-space:normal">${["Learning the weights","Choosing settings (Optuna) and early stopping","Final score only"][i]}</td></tr>`).join("")}</tbody></table></div>`)}`;
+}
+
+function route(){
+  const hash = location.hash.slice(1), name = ["overview","analyse","pipeline","performance"].includes(hash) ? hash : "overview";
+  $("view").innerHTML = {overview, analyse:analysePage, pipeline:pipelinePage, performance:performance_}[name]();
+  if (name === "analyse") show();
+  document.querySelectorAll(".side a").forEach(a => a.classList.toggle("on", a.hash === "#"+name));
+  scrollTo(0,0);
+}
+document.addEventListener("click", e => {
+  const ex = e.target.closest("[data-ex]");
+  if (ex){ chosen = D.examples[+ex.dataset.ex]; input = chosen.text; $("text").value = input; show(); }
+  else if (e.target.id === "run"){ input = $("text").value; show(); if (innerWidth <= 1100) $("result").scrollIntoView({behavior:"smooth"}); }
+  else if (e.target.id === "clear"){ input = ""; chosen = null; $("text").value = ""; $("result").innerHTML = ""; $("text").focus(); }
+});
+addEventListener("hashchange", route); route();
+</script>
+</body>
+</html>
