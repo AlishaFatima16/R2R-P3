@@ -42,6 +42,9 @@ def git_commit() -> str:
         return "unknown"
 
 
+MAX_TEXT_CHARS = 4000  # [prepare] max_text_chars in config/neural.toml
+
+
 class CvssTextModel(mlflow.pyfunc.PythonModel):
     """Wraps the TF-IDF vectoriser and the network so the registered model takes raw text."""
 
@@ -57,6 +60,9 @@ class CvssTextModel(mlflow.pyfunc.PythonModel):
 
     def predict(self, context, model_input, params=None):
         texts = model_input["text"] if isinstance(model_input, pd.DataFrame) else pd.Series(model_input)
+        # the same cleaning and length limit as the training text
+        from cvss_neural.scrub import scrub
+        texts = [scrub(str(t))[:MAX_TEXT_CHARS] for t in texts]
         x = torch.from_numpy(np.asarray(self.vectorizer.transform(texts).todense(), dtype=np.float32))
         with torch.no_grad():
             out = self.net(x)
