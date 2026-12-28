@@ -66,3 +66,21 @@ def test_tuning_never_loads_the_test_split(tmp_path, cfg, monkeypatch):
     exp = mlflow.get_experiment_by_name("test-exp")
     runs = mlflow.search_runs([exp.experiment_id])
     assert (runs["tags.role"] == "optuna_trial").sum() == 2 and (runs["tags.role"] == "optuna_study").sum() == 1
+
+
+def test_inference_text_is_cleaned_like_training_text():
+    from cvss_neural.tracking import CvssTextModel
+
+    class Spy:
+        def transform(self, texts):
+            self.seen = list(texts)
+            raise StopIteration
+
+    model = CvssTextModel()
+    model.vectorizer = Spy()
+    try:
+        model.predict(None, ["SQL injection. CVSS:3.1/AV:N/AC:L critical severity " + "a " * 4000])
+    except StopIteration:
+        pass
+    text = model.vectorizer.seen[0]
+    assert "CVSS" not in text and "severity" not in text and len(text) <= 4000
