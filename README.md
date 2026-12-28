@@ -177,3 +177,13 @@ To rebuild it after retraining:
 python -m cvss_neural final
 python web/build_ui.py
 ```
+
+To change only the look (edit `web/template.html`), rebuild from the data already inside the page.
+This needs no trained model and leaves the network, scores and results untouched:
+
+```powershell
+python web/build_ui.py --reuse
+```
+
+The page uses Geist and Geist Mono (SIL Open Font License, see `web/fonts/OFL.txt`), embedded in the
+file, so it still works offline.

@@ -1,6 +1,7 @@
 """The committed dashboard must carry the same model and results as the saved files."""
 
 import base64
+import importlib.util
 import json
 import re
 from pathlib import Path
@@ -43,3 +44,29 @@ def test_page_results_match_saved_metrics():
     shown = payload()["results"]["models"]
     neural = json.loads((ROOT / "artifacts/metrics_test.json").read_text(encoding="utf-8"))
     assert shown["mlp"]["f1"] == neural["model"]["test"]["mean_macro_f1"]
+
+
+def build_module():
+    spec = importlib.util.spec_from_file_location("build_ui", ROOT / "web" / "build_ui.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_page_is_current_with_its_template_and_self_contained():
+    """web/index.html must be exactly template + fonts + the data it carries (no stale UI)."""
+    page = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    build = build_module()
+    assert page == build.render(build.embedded_payload())
+    for placeholder in ("__DATA__", "__FONT_SANS__", "__FONT_MONO__"):
+        assert placeholder not in page
+    assert page.count("data:font/woff2;base64,") == 2
+    assert "SIL OPEN FONT LICENSE Version 1.1" in (ROOT / "web" / "fonts" / "OFL.txt").read_text(encoding="utf-8")
+    assert "SIL Open Font License 1.1" in page  # the notice travels with the embedded fonts
+
+
+def test_first_screen_explains_the_tool_in_plain_english():
+    page = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    assert "What this tool does" in page
+    assert "estimates how serious the flaw is" in page
+    assert "A person still checks every result" in page
