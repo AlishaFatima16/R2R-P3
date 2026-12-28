@@ -167,7 +167,8 @@ a numeric CVSS score or prioritising remediation.
 
 ## Web dashboard
 
-`web/index.html` is a self-contained page: open it by double-click, or host the `web` folder on any
+`web/index.html` is a triage queue: it ranks advisories by estimated severity, imports OSV JSON
+records (invalid ones are skipped and counted) and exports CSV. It is a self-contained page: open it by double-click, or host the `web` folder on any
 static host. The trained network runs in the browser, so typed text is not sent anywhere.
 To rebuild it after retraining:
 
