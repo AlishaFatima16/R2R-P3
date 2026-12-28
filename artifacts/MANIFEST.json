@@ -1,0 +1,35 @@
+{
+  "dataset": "cvss_v1.parquet",
+  "dataset_sha256": "c06c203f0fb61df25c79e0a7a177636c48ae67cc8acdead04867511a028b98f6",
+  "snapshot_url": "https://storage.googleapis.com/osv-vulnerabilities/PyPI/all.zip",
+  "snapshot_sha256": "ff72288e329d9f6b9a75a7a65811553aa479732ac6b42a5373df49e3870fddaa",
+  "snapshot_downloaded": "2026-12-20",
+  "rows": 6159,
+  "split_rows": {
+    "train": 4311,
+    "val": 924,
+    "test": 924
+  },
+  "prepare_settings": {
+    "train_frac": 0.7,
+    "val_frac": 0.15,
+    "min_train_count": 50,
+    "max_text_chars": 4000,
+    "merge_into": {
+      "AV": {
+        "A": "L",
+        "P": "L"
+      },
+      "AC": {},
+      "PR": {
+        "H": "L"
+      },
+      "UI": {},
+      "S": {},
+      "C": {},
+      "I": {},
+      "A": {}
+    }
+  },
+  "license": "OSV data: CC-BY 4.0"
+}

@@ -1,0 +1,51 @@
+# Project 3, neural track: every setting in one place. No secrets are needed.
+
+[snapshot]
+# Frozen OSV PyPI dump. Download once (see README), keep the file, verify by hash.
+url = "https://storage.googleapis.com/osv-vulnerabilities/PyPI/all.zip"
+path = "data/raw/osv_pypi_all.zip"
+sha256 = "ff72288e329d9f6b9a75a7a65811553aa479732ac6b42a5373df49e3870fddaa"
+downloaded = "2026-12-20"
+
+[prepare]
+train_frac = 0.70             # time-ordered split by published date
+val_frac = 0.15               # the rest (0.15) is the test set
+min_train_count = 50          # a class with fewer training examples is merged (train labels only)
+max_text_chars = 4000
+
+# Where a rare class goes if it has too few training examples (decided before seeing counts).
+[prepare.merge_into]
+AV = { A = "L", P = "L" }     # adjacent / physical -> local: all "not over the network"
+AC = {}
+PR = { H = "L" }              # high privileges -> low privileges: "some privileges"
+UI = {}
+S = {}
+C = {}                        # no merge target: classes stay as they are
+I = {}
+A = {}
+
+[tfidf]
+ngram_max = 2
+min_df = 3
+
+[train]
+max_epochs = 40
+patience = 5
+batch_size = 64
+seed = 42
+
+[defaults]                    # used before tuning and by the smoke test
+hidden = 128
+dropout = 0.5
+lr = 1e-3
+weight_decay = 1e-2
+max_features = 30000
+
+[tune]
+n_trials = 20
+seed = 42
+
+[mlflow]
+tracking_uri = "sqlite:///mlflow.db"
+experiment = "p3-cvss-neural"
+registered_model = "cvss-mlp"

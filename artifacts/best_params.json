@@ -1,0 +1,12 @@
+{
+  "params": {
+    "hidden": 128,
+    "dropout": 0.3868699227681185,
+    "lr": 0.0029212573980015493,
+    "weight_decay": 0.001323819375649466,
+    "max_features": 50000
+  },
+  "val_macro_f1_mean": 0.6487404790217332,
+  "trials": 20,
+  "pruned": 3
+}

@@ -1,0 +1,49 @@
+{
+  "snapshot": {
+    "read": 27371,
+    "rejected": 0,
+    "withdrawn": 648,
+    "no_v3": 16622,
+    "with_v3": 10101
+  },
+  "alias": {
+    "groups": 19490,
+    "largest_group": 9,
+    "size_histogram": {
+      "1": 13423,
+      "2": 5392,
+      "3": 213,
+      "4": 443,
+      "5": 13,
+      "6": 4,
+      "7": 1,
+      "9": 1
+    },
+    "groups_over_10_records": []
+  },
+  "groups_with_v3": 6169,
+  "vector_conflict_groups": 333,
+  "empty_text_dropped": 0,
+  "duplicate_text_dropped": 10,
+  "texts_changed_by_scrub": 276,
+  "rows": 6159,
+  "split_rows": {
+    "train": 4311,
+    "val": 924,
+    "test": 924
+  },
+  "split_dates": {
+    "test": [
+      "2026-07-14",
+      "2026-12-18"
+    ],
+    "train": [
+      "2016-06-13",
+      "2026-04-10"
+    ],
+    "val": [
+      "2026-04-10",
+      "2026-07-14"
+    ]
+  }
+}
